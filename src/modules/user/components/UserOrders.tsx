@@ -1,3 +1,4 @@
+import { formatEventDate } from '@/lib/dates';
 import type { Reservation } from '@/modules/reservations/interfaces/reservation.interface';
 import { QueryProvider } from '@/components/shared/QueryProvider';
 // src/modules/user/components/UserOrders.tsx
@@ -235,11 +236,8 @@ function UserOrdersContent() {
                         RES-{String(res.id).padStart(5, '0')}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {res.eventDate &&
-                          new Date(res.eventDate).toLocaleDateString(
-                            'es-PE',
-                          )}{' '}
-                        · {res.guestsCount ?? '?'} invitados
+                        {res.eventDate && formatEventDate(res.eventDate)} ·{' '}
+                        {res.guestsCount ?? '?'} invitados
                       </p>
                     </div>
                   </div>
@@ -361,9 +359,7 @@ function UserOrdersContent() {
                             label="Fecha"
                             value={
                               res.eventDate
-                                ? new Date(res.eventDate).toLocaleDateString(
-                                    'es-PE',
-                                  )
+                                ? formatEventDate(res.eventDate)
                                 : 'No definida'
                             }
                           />

@@ -95,7 +95,10 @@ export const ReservationDetailModal = ({
   currentUser,
 }: ReservationDetailModalProps) => {
   const [catalog, setCatalog] = useState<Product[]>([]);
-  const [fetchedOrderItems, setFetchedOrderItems] = useState<OrderItem[]>([]);
+  const [fetchedOrder, setFetchedOrder] = useState<{
+    reservationId: string;
+    items: OrderItem[];
+  } | null>(null);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
 
   // Escuchar tecla escape
@@ -143,10 +146,10 @@ export const ReservationDetailModal = ({
             getOrders(reservation.id)
               .then((ordersRes) => {
                 if (isMounted) {
-                  const list = ordersRes;
-                  if (list.length > 0 && list[0]?.items) {
-                    setFetchedOrderItems(list[0].items);
-                  }
+                  setFetchedOrder({
+                    reservationId: String(reservation.id),
+                    items: ordersRes[0]?.items || [],
+                  });
                 }
               })
               .catch(() => {}),
@@ -174,7 +177,9 @@ export const ReservationDetailModal = ({
         ? reservation.items
         : reservation.order?.items && reservation.order.items.length > 0
           ? reservation.order.items
-          : fetchedOrderItems;
+          : fetchedOrder?.reservationId === String(reservation.id)
+            ? fetchedOrder.items
+            : [];
 
     return baseItems.map((item) => {
       // Si el item ya tiene producto anidado
@@ -205,7 +210,7 @@ export const ReservationDetailModal = ({
         subtotal,
       };
     });
-  }, [reservation, catalog, fetchedOrderItems]);
+  }, [reservation, catalog, fetchedOrder]);
 
   if (!reservation) return null;
 

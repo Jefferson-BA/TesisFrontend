@@ -11,12 +11,16 @@ export default function ProductDashboard() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
   const fetchProducts = async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
       setProducts(await getProducts());
     } catch (error) {
+      setLoadError(true);
       console.error('Error al cargar el catálogo de productos:', error);
     } finally {
       setLoading(false);
@@ -97,6 +101,19 @@ export default function ProductDashboard() {
           <p className="text-muted-foreground text-sm font-medium">
             Conectando con el catálogo...
           </p>
+        </div>
+      ) : loadError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-border p-6 text-destructive"
+        >
+          No se pudo cargar el catálogo de productos.
+          <button
+            className="ml-3 underline"
+            onClick={() => void fetchProducts()}
+          >
+            Reintentar
+          </button>
         </div>
       ) : (
         <ProductTable

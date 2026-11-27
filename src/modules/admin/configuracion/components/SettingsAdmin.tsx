@@ -6,36 +6,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Moon, Sun } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useThemeStore } from '@/modules/user/shared/store/themeStore';
 
 export const SettingsAdmin = () => {
-  // Manejamos un estado booleano para el switch
-  const [isDark, setIsDark] = useState(true);
-
-  // Al cargar, verificamos qué tema está guardado
-  useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    if (savedTheme === 'light') {
-      setIsDark(false);
-    } else {
-      setIsDark(true); // Por defecto lo dejamos en oscuro
-    }
-  }, []);
-
-  // Función para alternar el switch
-  const toggleTheme = () => {
-    const newIsDark = !isDark;
-    setIsDark(newIsDark);
-
-    const newTheme = newIsDark ? 'dark' : 'light';
-    localStorage.setItem('theme', newTheme);
-
-    if (newIsDark) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  };
+  const isDark = useThemeStore((state) => state.isDark);
+  const toggleTheme = useThemeStore((state) => state.toggle);
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">

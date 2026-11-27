@@ -56,7 +56,7 @@ export function getPromoLabel(promo: Promotion): string {
     case 'fixed_amount':
       return `S/ ${promo.discountValue} OFF`;
     case 'buy_x_get_discount':
-      return `${promo.minQuantity ?? 2}x1 · ${promo.discountValue}% OFF`;
+      return `${promo.discountValue}% OFF desde ${promo.minQuantity ?? 2} unidades`;
     default:
       return 'OFERTA';
   }
@@ -98,14 +98,20 @@ export function promoAppliesToProduct(
 }
 
 /**
- * De una lista de promos activas, retorna la primera que aplica a un producto.
+ * Selecciona como Nest: producto, categoría, general; desempata por ID.
  */
 export function findPromoForProduct(
   promos: Promotion[],
   productId: string,
   categoryId?: string,
 ): Promotion | undefined {
-  return promos.find((p) => promoAppliesToProduct(p, productId, categoryId));
+  const priority: Record<string, number> = { product: 0, category: 1, all: 2 };
+  return promos
+    .filter((promo) => promoAppliesToProduct(promo, productId, categoryId))
+    .sort(
+      (a, b) =>
+        (priority[a.applyTo] ?? 3) - (priority[b.applyTo] ?? 3) || a.id - b.id,
+    )[0];
 }
 
 /**

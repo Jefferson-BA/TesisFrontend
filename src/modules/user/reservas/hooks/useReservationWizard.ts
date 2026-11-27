@@ -71,7 +71,11 @@ export const useReservationWizard = () => {
     }
     if (
       currentStep === 2 &&
-      (!cart.length || productsQuery.isError || promosQuery.isError)
+      (!cart.length ||
+        productsQuery.isPending ||
+        promosQuery.isPending ||
+        productsQuery.isError ||
+        promosQuery.isError)
     ) {
       toast.error(
         cart.length
@@ -102,7 +106,12 @@ export const useReservationWizard = () => {
       setCurrentStep(2);
       return;
     }
-    if (promosQuery.isError || productsQuery.isError) {
+    if (
+      promosQuery.isPending ||
+      productsQuery.isPending ||
+      promosQuery.isError ||
+      productsQuery.isError
+    ) {
       toast.error('Actualiza el catálogo antes de reservar');
       return;
     }

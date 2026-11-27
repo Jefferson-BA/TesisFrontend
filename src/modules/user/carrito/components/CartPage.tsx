@@ -51,8 +51,6 @@ export default function CartPage() {
     0,
   );
   const discountSavings = Math.max(0, rawSubtotal - subtotal);
-  const serviceFee = cart.length > 0 ? subtotal * 0.1 : 0; // 10% servicio
-  const total = subtotal + serviceFee;
 
   const handleClearCart = () => {
     clearCart();
@@ -366,26 +364,23 @@ export default function CartPage() {
                   </span>
                 </div>
               )}
-
-              <div className="flex justify-between text-muted-foreground">
-                <span>Servicio (10%)</span>
-                <span className="text-xs flex items-center gap-1 font-mono">
-                  <ShieldCheck size={12} className="text-emerald-500" /> S/{' '}
-                  {serviceFee.toFixed(2)}
-                </span>
-              </div>
             </div>
 
             <hr className="border-border" />
 
             <div className="flex justify-between items-baseline">
               <span className="text-muted-foreground text-sm font-semibold">
-                Total
+                Estimación de productos
               </span>
               <span className="text-3xl font-black text-ember font-mono">
-                S/ {total.toFixed(2)}
+                S/ {subtotal.toFixed(2)}
               </span>
             </div>
+
+            <p className="text-xs text-muted-foreground">
+              El total final incluirá los impuestos y cargos configurados por la
+              plataforma y se confirmará antes del pago.
+            </p>
 
             <a
               href="/reservas"

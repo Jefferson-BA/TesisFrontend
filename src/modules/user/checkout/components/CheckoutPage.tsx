@@ -31,6 +31,7 @@ export default function CheckoutPage() {
   const [shippingAddress, setShippingAddress] = useState('');
   const [city, setCity] = useState('');
   const [serverTotal, setServerTotal] = useState<number | null>(null);
+  const [loadingPromotions, setLoadingPromotions] = useState(true);
   const [promotionsError, setPromotionsError] = useState(false);
   const [isCulqiOpen, setIsCulqiOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
@@ -44,7 +45,8 @@ export default function CheckoutPage() {
           syncPromotions(promos);
         }
       })
-      .catch(() => setPromotionsError(true));
+      .catch(() => setPromotionsError(true))
+      .finally(() => setLoadingPromotions(false));
   }, [syncPromotions]);
 
   const rawSubtotal = cart.reduce((acc, item) => {
@@ -86,6 +88,7 @@ export default function CheckoutPage() {
       toast.error(delivery.error.issues[0].message);
       return;
     }
+    if (loadingPromotions) return;
     if (promotionsError) {
       toast.error('Actualiza las promociones antes de continuar');
       return;
@@ -345,7 +348,7 @@ export default function CheckoutPage() {
             <button
               type="button"
               onClick={handlePagarClick}
-              disabled={isCreatingOrder}
+              disabled={isCreatingOrder || loadingPromotions || promotionsError}
               className={cn(
                 'w-full flex items-center justify-center gap-2 bg-ember hover:brightness-110 text-char-deep font-bold py-4 rounded-xl transition-all active:scale-[0.98] relative overflow-hidden group',
                 isCreatingOrder &&

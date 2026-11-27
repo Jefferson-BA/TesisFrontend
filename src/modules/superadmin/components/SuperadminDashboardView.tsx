@@ -33,7 +33,10 @@ export function SuperadminDashboardView() {
   const { meta: auditMeta, isLoading: loadingAudit } = useSuperadminAudit({
     limit: 5,
   });
-  const { maintenance } = useSuperadminConfig();
+  const { maintenance, isLoadingMaintenance, isErrorMaintenance } =
+    useSuperadminConfig();
+  const maintenanceKnown =
+    !!maintenance && !isLoadingMaintenance && !isErrorMaintenance;
 
   const isMaintenance = maintenance?.maintenanceMode ?? false;
   const summary = report?.summary;
@@ -50,7 +53,9 @@ export function SuperadminDashboardView() {
                 <ShieldAlert className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
                 ACCESO MAESTRO SUPERADMIN
               </Badge>
-              {isMaintenance ? (
+              {!maintenanceKnown ? (
+                <Badge variant="outline">Estado sin confirmar</Badge>
+              ) : isMaintenance ? (
                 <Badge className="bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/40 text-xs">
                   Mantenimiento Activo
                 </Badge>
@@ -187,9 +192,7 @@ export function SuperadminDashboardView() {
               <CheckCircle2 className="h-6 w-6 text-emerald-500" />
               Óptimo
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              
-            </p>
+            <p className="text-xs text-muted-foreground mt-1"></p>
           </CardContent>
         </Card>
       </div>

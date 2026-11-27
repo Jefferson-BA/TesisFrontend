@@ -119,3 +119,20 @@ Se rechaza `any` explícito mediante ESLint. Los datos externos se modelan con t
 En el backend se amplió únicamente el perfil autenticado para devolver campos públicos actuales (nombre, correo, rol, teléfono y dirección) y se añadieron pruebas de esa respuesta. Se conservaron los cambios previos existentes en ese repositorio. No se ejecutaron migraciones, semillas ni modificaciones de datos como parte de esta revisión.
 
 La migración de dependencias siguió las [guías oficiales de Astro 6](https://docs.astro.build/en/guides/upgrade-to/v6/) y [Astro 7](https://docs.astro.build/en/guides/upgrade-to/v7/).
+
+
+## Correcciones verificadas en union — 27 de noviembre de 2026
+
+- Promociones: se eligen por producto, categoría y alcance general, con desempate por ID como en Nest. Los descuentos por cantidad ya no se anuncian como un 2x1.
+- Carrito: se retiró el cargo fijo de servicio del 10% que no correspondía al backend. Se muestra una estimación de productos y se informa que los cargos definitivos los confirma el servidor antes del pago.
+- Reservas: solo se ofrecen transiciones permitidas; un pago no se puede marcar manualmente. El estado visual se actualiza después de la confirmación del servidor. Los errores de carga permiten reintentar.
+- El antiguo botón de edición, que simulaba guardar sin enviar datos, ahora abre el resumen de la reserva. La edición de dirección, hora y notas requiere ampliar el DTO del backend y no se presenta como una función terminada.
+- Fechas: el día del evento se conserva al mostrarlo en el perfil y en la administración, sin desplazarse al día anterior en Lima.
+- Tema: los ajustes administrativos utilizan el mismo store persistido que la navegación.
+- Mantenimiento: el dashboard distingue un estado desconocido de una plataforma operativa.
+- Checkout y wizard: esperan la carga de promociones y catálogo antes de continuar. Los fallos al cargar productos no se confunden con un catálogo vacío.
+- Se añadieron regresiones y un workflow de GitHub Actions que ejecuta `npm run validate` en pushes a `union` y `main` y en pull requests hacia `main`.
+
+El informe `REVISION-2026-11-04.md` es histórico: algunos hallazgos ya cambiaron. Por ejemplo, el backend actual ya dispone de `GET /orders/admin` y el panel de cocina lo utiliza. En esta intervención se revisó ese contrato sin modificar ni publicar el repositorio del backend.
+
+Siguen pendientes la integración completa de 3DS y las mejoras financieras descritas en aquel informe. Las validaciones automáticas no realizan cobros, no ejecutan migraciones y no prueban el despliegue remoto ni sustituyen una prueba de aceptación con Culqi y PostgreSQL de pruebas.

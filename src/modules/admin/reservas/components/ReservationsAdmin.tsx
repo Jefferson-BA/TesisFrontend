@@ -1,3 +1,5 @@
+import { canChangeReservationStatus } from '@/modules/reservations/utils/status';
+import { formatEventDate } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import type {
   Reservation,
@@ -16,7 +18,6 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Edit,
   Eye,
   FileText,
   MapPin,
@@ -63,17 +64,20 @@ export default function ReservationsAdmin() {
   const [selectedReservation, setSelectedReservation] =
     useState<Reservation | null>(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | number | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
   const [modalOrderItems, setModalOrderItems] = useState<ReservationItem[]>([]);
 
   const fetchReservations = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(false);
     try {
       const response = await getReservations(undefined, currentPage, limit);
       setReservations(response.data || []);
       setMeta(response.meta || null);
     } catch (error) {
+      setLoadError(true);
       console.error('Error cargando reservas:', error);
       toast.error('No se pudieron cargar las reservas');
     } finally {
@@ -90,15 +94,26 @@ export default function ReservationsAdmin() {
   };
 
   const handleStatusChange = async (id: string | number, newStatus: string) => {
-    setReservations((prev) =>
-      prev.map((res) => (res.id === id ? { ...res, status: newStatus } : res)),
-    );
+    const current = reservations.find((item) => item.id === id);
+    if (
+      updatingId !== null ||
+      !current ||
+      !canChangeReservationStatus(current.status, newStatus)
+    )
+      return;
+    setUpdatingId(id);
     try {
-      await updateReservation(id, { status: newStatus });
+      const updated = await updateReservation(id, { status: newStatus });
+      setReservations((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, status: updated.status } : item,
+        ),
+      );
       toast.success('Estado actualizado correctamente');
-    } catch {
-      toast.error('Error al actualizar. Revirtiendo cambio...');
-      fetchReservations();
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'No se pudo actualizar el estado'));
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -130,9 +145,9 @@ export default function ReservationsAdmin() {
     window.location.href = `/admin/pedidos?reservationId=${id}`;
   };
 
-  const handleEdit = (id: string | number) => {
+  const handleViewSummary = (id: string | number) => {
     setSelectedReservation(reservations.find((r) => r.id === id) ?? null);
-    setIsEditModalOpen(true);
+    setIsDetailsModalOpen(true);
   };
 
   const handleViewOrder = (res: Reservation) => {
@@ -174,6 +189,16 @@ export default function ReservationsAdmin() {
           <div className="p-8 text-muted-foreground flex justify-center items-center h-40">
             Cargando reservas...
           </div>
+        ) : loadError ? (
+          <div role="alert" className="p-6 text-destructive">
+            No se pudieron cargar las reservas.
+            <button
+              className="ml-3 underline"
+              onClick={() => void fetchReservations()}
+            >
+              Reintentar
+            </button>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-foreground">
@@ -203,7 +228,7 @@ export default function ReservationsAdmin() {
                     >
                       <td className={THEME.tableTd}>
                         <div className="font-bold text-foreground text-base">
-                          {new Date(res.eventDate).toLocaleDateString()}
+                          {formatEventDate(res.eventDate)}
                         </div>
                         <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
                           <Calendar className="w-3 h-3" />{' '}
@@ -225,6 +250,8 @@ export default function ReservationsAdmin() {
                       <td className={`${THEME.tableTd} text-center`}>
                         <select
                           className={`text-xs font-bold rounded-md px-3 py-1.5 outline-none border cursor-pointer transition-all hover:brightness-110 ${getStatusColor(res.status)}`}
+                          aria-label={`Estado de reserva ${res.id}`}
+                          disabled={updatingId !== null}
                           value={res.status}
                           onChange={(e) =>
                             handleStatusChange(res.id, e.target.value)
@@ -233,8 +260,10 @@ export default function ReservationsAdmin() {
                           <option
                             value="pending_review"
                             disabled={
-                              res.status === 'fully_paid' ||
-                              res.status === 'completed'
+                              !canChangeReservationStatus(
+                                res.status,
+                                'pending_review',
+                              )
                             }
                             className="bg-background text-foreground"
                           >
@@ -243,8 +272,10 @@ export default function ReservationsAdmin() {
                           <option
                             value="approved"
                             disabled={
-                              res.status === 'fully_paid' ||
-                              res.status === 'completed'
+                              !canChangeReservationStatus(
+                                res.status,
+                                'approved',
+                              )
                             }
                             className="bg-background text-foreground"
                           >
@@ -252,13 +283,24 @@ export default function ReservationsAdmin() {
                           </option>
                           <option
                             value="fully_paid"
-                            disabled={res.status === 'completed'}
+                            disabled={
+                              !canChangeReservationStatus(
+                                res.status,
+                                'fully_paid',
+                              )
+                            }
                             className="bg-background text-foreground"
                           >
                             PAGADA 100%
                           </option>
                           <option
                             value="completed"
+                            disabled={
+                              !canChangeReservationStatus(
+                                res.status,
+                                'completed',
+                              )
+                            }
                             className="bg-background text-foreground"
                           >
                             COMPLETADA
@@ -266,8 +308,10 @@ export default function ReservationsAdmin() {
                           <option
                             value="cancelled"
                             disabled={
-                              res.status === 'fully_paid' ||
-                              res.status === 'completed'
+                              !canChangeReservationStatus(
+                                res.status,
+                                'cancelled',
+                              )
                             }
                             className="bg-background text-foreground"
                           >
@@ -295,7 +339,7 @@ export default function ReservationsAdmin() {
                           <a
                             href={
                               res.user?.phone
-                                ? `https://wa.me/${res.user.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`¡Hola ${res.user.name || ''}! Te saluda el equipo administrativo. Nos comunicamos contigo respecto a tu reserva para el día ${new Date(res.eventDate).toLocaleDateString()}.`)}`
+                                ? `https://wa.me/${res.user.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`¡Hola ${res.user.name || ''}! Te saluda el equipo administrativo. Nos comunicamos contigo respecto a tu reserva para el día ${formatEventDate(res.eventDate)}.`)}`
                                 : '#'
                             }
                             target="_blank"
@@ -313,11 +357,11 @@ export default function ReservationsAdmin() {
                             <Phone className="w-4 h-4" />
                           </a>
                           <button
-                            onClick={() => handleEdit(res.id)}
-                            title="Editar reserva"
+                            onClick={() => handleViewSummary(res.id)}
+                            title="Ver resumen de la reserva"
                             className={`${THEME.actionBtnBase} text-muted-foreground hover:text-primary hover:bg-primary/10`}
                           >
-                            <Edit className="w-4 h-4" />
+                            <FileText className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => void handleArchive(res.id)}
@@ -531,8 +575,8 @@ export default function ReservationsAdmin() {
                 <p className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-muted-foreground" />{' '}
                   <strong>Fecha:</strong>{' '}
-                  {new Date(selectedReservation.eventDate).toLocaleDateString()}{' '}
-                  a las {selectedReservation.serviceStartTime}
+                  {formatEventDate(selectedReservation.eventDate)} a las{' '}
+                  {selectedReservation.serviceStartTime}
                 </p>
                 <p className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-muted-foreground" />{' '}
@@ -563,46 +607,6 @@ export default function ReservationsAdmin() {
                 className="w-full bg-secondary hover:bg-secondary/80 text-secondary-foreground py-2.5 rounded-lg font-bold transition-colors flex items-center justify-center gap-2"
               >
                 Cerrar Panel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: EDITAR */}
-      {isEditModalOpen && selectedReservation && (
-        <div className={THEME.modalOverlay}>
-          <div className={`${THEME.modalContainer} p-6 max-w-md w-full`}>
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-black text-primary uppercase flex items-center gap-2">
-                <Edit className="w-5 h-5" /> Editar Reserva
-              </h3>
-              <button
-                onClick={() => setIsEditModalOpen(false)}
-                className={THEME.modalCloseBtn}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-muted-foreground mb-6 text-sm">
-              Conecta tu formulario aquí para editar la dirección, hora o notas
-              de la reserva #{selectedReservation.id}.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setIsEditModalOpen(false)}
-                className="flex-1 bg-secondary hover:bg-secondary/80 text-secondary-foreground py-2 rounded-lg font-bold transition-colors"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => {
-                  toast.success('Guardado!');
-                  setIsEditModalOpen(false);
-                }}
-                className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground py-2 rounded-lg font-bold transition-colors"
-              >
-                Guardar
               </button>
             </div>
           </div>
