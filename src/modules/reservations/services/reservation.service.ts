@@ -46,7 +46,9 @@ export const updateReservation = async (
   data: Partial<ReservationPayload> & { status?: string },
 ): Promise<ReservationResponse> =>
   (await api.patch<ReservationResponse>(`/reservations/${id}`, data)).data;
-export const deleteReservation = async (id: string | number): Promise<void> => {
+export const archiveReservation = async (
+  id: string | number,
+): Promise<void> => {
   await api.delete(`/reservations/${id}`);
 };
 export const updateReservationStatus = (id: string | number, status: string) =>

@@ -29,6 +29,8 @@ export const getOrders = async (
   reservationId?: string | number,
 ): Promise<Order[]> =>
   (await api.get<Order[]>('/orders', { params: { reservationId } })).data;
+export const getAdminOrders = async (): Promise<Order[]> =>
+  (await api.get<Order[]>('/orders/admin')).data;
 export const updateOrderStatus = async (
   id: string | number,
   status: OrderStatus,

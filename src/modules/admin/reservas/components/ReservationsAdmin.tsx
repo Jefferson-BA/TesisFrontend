@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/errors';
 import type {
   Reservation,
   ReservationItem,
@@ -5,7 +6,7 @@ import type {
 import { useCallback } from 'react';
 import type { PaginationMeta } from '@/modules/reservations/interfaces/reservation.interface';
 import {
-  deleteReservation,
+  archiveReservation,
   getReservations,
   updateReservation,
 } from '@/modules/reservations/services/reservation.service';
@@ -21,7 +22,7 @@ import {
   MapPin,
   Package,
   Phone,
-  Trash2,
+  Archive,
   Users,
   Utensils,
   X,
@@ -51,6 +52,7 @@ const THEME = {
 export default function ReservationsAdmin() {
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [archivingId, setArchivingId] = useState<string | number | null>(null);
 
   // Paginación
   const [meta, setMeta] = useState<PaginationMeta | null>(null);
@@ -100,19 +102,27 @@ export default function ReservationsAdmin() {
     }
   };
 
-  const handleDelete = async (id: string | number) => {
+  const handleArchive = async (id: string | number) => {
     if (
+      archivingId !== null ||
       !window.confirm(
-        '¿Estás seguro de eliminar esta reserva? Esta acción no se puede deshacer.',
+        '¿Quitar esta reserva del listado administrativo? Su historial y sus pagos se conservarán.',
       )
     )
       return;
+    setArchivingId(id);
     try {
-      await deleteReservation(id);
-      toast.success('Reserva eliminada correctamente');
-      fetchReservations();
-    } catch {
-      toast.error('No se pudo eliminar la reserva');
+      await archiveReservation(id);
+      toast.success('Reserva archivada del listado');
+      if (reservations.length === 1 && currentPage > 1) {
+        setCurrentPage((page) => page - 1);
+      } else {
+        await fetchReservations();
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'No se pudo archivar la reserva'));
+    } finally {
+      setArchivingId(null);
     }
   };
 
@@ -310,11 +320,13 @@ export default function ReservationsAdmin() {
                             <Edit className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => handleDelete(res.id)}
-                            title="Eliminar definitivamente"
+                            onClick={() => void handleArchive(res.id)}
+                            disabled={archivingId !== null}
+                            aria-label="Archivar reserva"
+                            title="Archivar reserva"
                             className={`${THEME.actionBtnBase} text-muted-foreground hover:text-destructive hover:bg-destructive/10`}
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Archive className="w-4 h-4" />
                           </button>
                         </div>
                       </td>

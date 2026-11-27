@@ -188,7 +188,7 @@ export function SuperadminDashboardView() {
               Óptimo
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Conexión con NestJS y DB Neon activa
+              
             </p>
           </CardContent>
         </Card>
@@ -233,7 +233,7 @@ export function SuperadminDashboardView() {
           <CardHeader>
             <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <CreditCard className="h-5 w-5 text-emerald-500" />
-              Permisos Financieros y Reembolsos Culqi
+              Permisos Financieros y Reembolsos Culqi (En desarrollo)
             </CardTitle>
             <CardDescription className="text-muted-foreground text-xs">
               Ejecuta devoluciones bancarias directas con la API Culqi v2,

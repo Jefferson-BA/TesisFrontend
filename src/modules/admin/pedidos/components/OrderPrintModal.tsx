@@ -1,404 +1,276 @@
 import type { Order } from '@/modules/orders/interfaces/order.interface';
-import type { Reservation } from '@/modules/reservations/interfaces/reservation.interface';
-import { ChefHat, Printer, X } from 'lucide-react';
-export interface ConsolidatedItem {
-  name: string;
-  category: string;
-  baseUnits: number;
-  totalPortions: number;
-  ordersCount: number;
+import { Printer, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  displayDate,
+  money,
+  orderDetails,
+  orderStatusLabels,
+} from '../order-display';
+
+const printStyles = `
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { height: auto !important; overflow: visible !important; background: white !important; }
+  body > *:not([data-order-print-root]) { display: none !important; }
+  [data-order-print-root] { position: static !important; display: block !important; padding: 0 !important; background: white !important; }
+  .order-print-dialog, .order-print-body { display: block !important; width: 100% !important; max-width: none !important; height: auto !important; max-height: none !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  .order-print-controls { display: none !important; }
+  .order-document { padding: 0 !important; color: black !important; background: white !important; }
+  .order-document + .order-document { break-before: page; margin-top: 0 !important; }
+  .order-document table { width: 100%; border-collapse: collapse; }
+  .order-document thead { display: table-header-group; }
+  .order-document tfoot { display: table-row-group; }
+  .order-document tr, .order-totals { break-inside: avoid; }
+  .order-document h2 { break-after: avoid; }
 }
-interface Props {
-  orderCount: number;
-  selectedReservation: Reservation | null;
-  printingOrder: Order | null;
-  isConsolidatedPrint: boolean;
-  consolidatedItems: ConsolidatedItem[];
-  getLinkedReservation: (order: Order) => Reservation | null;
-  formatDisplayDate: (date?: string) => string;
-  onClose: () => void;
-}
+`;
+const paymentLabels: Record<string, string> = {
+  card: 'Tarjeta',
+  yape: 'Yape',
+  plin: 'Plin',
+  cash: 'Efectivo',
+};
+
 export function OrderPrintModal({
-  orderCount,
-  selectedReservation,
-  printingOrder,
-  isConsolidatedPrint,
-  consolidatedItems,
-  getLinkedReservation,
-  formatDisplayDate,
+  orders,
   onClose,
-}: Props) {
-  return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-card text-card-foreground border border-border rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
-        {/* Cabecera del Modal (No se imprime) */}
-        <div className="p-4 border-b border-border bg-muted/40 flex items-center justify-between no-print">
-          <div className="flex items-center gap-2">
-            <ChefHat className="w-5 h-5 text-primary" />
-            <h3 className="text-sm font-black uppercase tracking-wider text-foreground">
-              {isConsolidatedPrint
-                ? 'Vista Previa: Comanda Consolidada de Cocina'
-                : `Vista Previa: Comanda de Producción #${printingOrder?.id}`}
-            </h3>
-          </div>
-          <div className="flex items-center gap-2">
+}: {
+  orders: Order[];
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const printButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    printButton.current?.focus();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+      if (event.key !== 'Tab') return;
+      const buttons =
+        dialog.current?.querySelectorAll<HTMLButtonElement>('button');
+      if (!buttons?.length) return;
+      const first = buttons[0],
+        last = buttons[buttons.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [onClose]);
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div
+      data-order-print-root
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4"
+    >
+      <style>{printStyles}</style>
+      <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="order-print-heading"
+        className="order-print-dialog flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-card"
+      >
+        <div className="order-print-controls flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
+          <h2 id="order-print-heading" className="font-semibold">
+            {orders.length === 1
+              ? `Vista previa del pedido #${orders[0].id}`
+              : `Vista previa de ${orders.length} pedidos`}
+          </h2>
+          <div className="flex gap-2">
             <button
+              ref={printButton}
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-black uppercase hover:bg-primary/90 transition-all cursor-pointer shadow-md hover:shadow-primary/30"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"
             >
-              <Printer className="w-4 h-4" />
-              <span>Imprimir Comanda</span>
+              <Printer size={16} /> Imprimir documento
             </button>
             <button
               type="button"
-              onClick={() => onClose()}
-              className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              aria-label="Cerrar vista de impresión"
+              onClick={onClose}
+              className="rounded-lg border border-border p-2"
             >
-              <X className="w-5 h-5" />
+              <X size={18} />
             </button>
           </div>
         </div>
-
-        {/* Contenedor del documento imprimible */}
-        <div className="p-6 overflow-y-auto flex-1 bg-white text-slate-900 dark:bg-card dark:text-card-foreground">
-          <div
-            id="kitchen-production-ticket"
-            className="space-y-6 max-w-3xl mx-auto p-4 sm:p-6 bg-white text-slate-900 border border-slate-200 rounded-xl shadow-xs"
-          >
-            {/* Membrete Oficial de Cocina Central */}
-            <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-black uppercase tracking-tight text-slate-950 flex items-center gap-2">
-                  COMANDA DE PRODUCCIÓN - COCINA CENTRAL
-                </h1>
-                <p className="text-xs uppercase font-bold text-slate-600 mt-0.5 tracking-wider">
-                  Catering, Buffets & Eventos Gastronómicos Especiales
-                </p>
-              </div>
-              <div className="text-right font-mono text-xs">
-                <p className="font-bold text-slate-900">
-                  Fecha Impresión: {new Date().toLocaleDateString('es-PE')}
-                </p>
-                <p className="text-slate-500 text-[11px]">
-                  Hora:{' '}
-                  {new Date().toLocaleTimeString('es-PE', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </p>
-              </div>
-            </div>
-
-            {/* Datos de Montaje y Despacho del Evento */}
-            {!isConsolidatedPrint && printingOrder ? (
-              (() => {
-                const printRes = getLinkedReservation(printingOrder);
-                const safePax =
-                  Number(
-                    printRes?.guestsCount || printingOrder.guestsCount || 1,
-                  ) || 1;
-                const printEventDate =
-                  printRes?.eventDate ||
-                  printingOrder.eventDate ||
-                  'Por confirmar';
-                const printServiceTime =
-                  printRes?.serviceStartTime ||
-                  printingOrder.serviceStartTime ||
-                  '12:00 PM';
-                const printAddress =
-                  printRes?.venueAddress ||
-                  printingOrder.shippingAddress ||
-                  printingOrder.address ||
-                  'Dirección no provista';
-                const printNotes =
-                  printRes?.notes ||
-                  printRes?.additionalNotes ||
-                  printingOrder.notes ||
-                  'Sin especificaciones especiales.';
-
-                return (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs">
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                          N° Pedido
-                        </span>
-                        <span className="font-mono font-black text-sm text-slate-900">
-                          #{printingOrder.id}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                          Reserva Vinculada
-                        </span>
-                        <span className="font-mono font-bold text-slate-900">
-                          {printRes?.id ? `#${printRes.id}` : 'Venta Directa'}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                          Fecha Evento
-                        </span>
-                        <span className="font-bold text-slate-900">
-                          {formatDisplayDate(printEventDate)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                          Hora Despacho
-                        </span>
-                        <span className="font-bold text-slate-900">
-                          {printServiceTime}
-                        </span>
-                      </div>
-
-                      <div className="col-span-2">
-                        <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                          Cliente / Teléfono
-                        </span>
-                        <span className="font-bold text-slate-900">
-                          {printingOrder.fullName ||
-                            printRes?.customerName ||
-                            'Cliente'}{' '}
-                          ({printingOrder.phone || printRes?.phone || 'S/T'})
-                        </span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                          Destino de Montaje
-                        </span>
-                        <span className="font-bold text-slate-900 truncate block">
-                          {printAddress} (
-                          {printingOrder.city || printRes?.city || 'Lima'})
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Banner de Invitados Asignados (PAX) */}
-                    <div className="p-3 bg-slate-100 border-l-4 border-slate-900 rounded-r-lg flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] uppercase font-black tracking-wider text-slate-600 block">
-                          Escala de Producción Asignada
-                        </span>
-                        <span className="text-xl font-black text-slate-950 font-mono">
-                          {safePax} INVITADOS (PAX)
-                        </span>
-                      </div>
-                      <div className="text-right text-xs text-slate-600 font-medium">
-                        Multiplicador de Cocina:{' '}
-                        <strong>x{safePax} porciones base</strong>
-                      </div>
-                    </div>
-
-                    {/* Notas e Indicaciones para el Chef */}
-                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
-                      <strong className="uppercase font-black text-[10px] tracking-wider block text-amber-950 mb-0.5">
-                        Indicaciones Especiales y Requerimientos de Cocina:
-                      </strong>
-                      <p className="italic">{printNotes}</p>
-                    </div>
-
-                    {/* Tabla de Platillos y Porciones */}
-                    <div>
-                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 mb-2">
-                        Lista Detallada de Producción de Platillos
-                      </h4>
-                      <table className="w-full text-left border-collapse text-xs border border-slate-300">
-                        <thead>
-                          <tr className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] border-b border-slate-300">
-                            <th className="p-2 border-r border-slate-300">#</th>
-                            <th className="p-2 border-r border-slate-300">
-                              Platillo / Preparación
-                            </th>
-                            <th className="p-2 border-r border-slate-300">
-                              Categoría
-                            </th>
-                            <th className="p-2 text-center border-r border-slate-300">
-                              Unid. Base
-                            </th>
-                            <th className="p-2 text-center border-r border-slate-300">
-                              Escala PAX
-                            </th>
-                            <th className="p-2 text-center font-black bg-slate-200 text-slate-900 border-r border-slate-300">
-                              TOTAL PORCIONES A PREPARAR
-                            </th>
-                            <th className="p-2 text-center">Pase Cocina</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {(printingOrder.items || []).map(
-                            (item, idx: number) => {
-                              const qty = Number(item.quantity || 1);
-                              const totalP = qty * safePax;
-                              return (
-                                <tr key={idx} className="hover:bg-slate-50">
-                                  <td className="p-2 font-mono border-r border-slate-300 text-slate-500">
-                                    {idx + 1}
-                                  </td>
-                                  <td className="p-2 font-bold text-slate-950 border-r border-slate-300">
-                                    {item.name || 'Plato sin nombre'}
-                                  </td>
-                                  <td className="p-2 border-r border-slate-300 text-slate-600">
-                                    {item.category || 'Principal'}
-                                  </td>
-                                  <td className="p-2 text-center font-mono border-r border-slate-300">
-                                    x{qty}
-                                  </td>
-                                  <td className="p-2 text-center font-mono border-r border-slate-300 text-slate-600">
-                                    × {safePax}
-                                  </td>
-                                  <td className="p-2 text-center font-mono font-black text-sm bg-slate-50 border-r border-slate-300 text-slate-950">
-                                    {totalP} porciones
-                                  </td>
-                                  <td className="p-2 text-center">
-                                    <span className="inline-block w-5 h-5 border border-slate-400 rounded-sm"></span>
-                                  </td>
-                                </tr>
-                              );
-                            },
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                );
-              })()
-            ) : (
-              /* VISTA CONSOLIDADA */
-              <div className="space-y-4">
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs flex items-center justify-between">
+        <div className="order-print-body overflow-y-auto bg-white p-6 text-slate-950">
+          {orders.map((order) => {
+            const details = orderDetails(order);
+            const subtotal =
+              order.items.reduce(
+                (sum, item) =>
+                  sum + Math.round(Number(item.price) * 100) * item.quantity,
+                0,
+              ) / 100;
+            const adjustment =
+              Math.round((details.total - subtotal) * 100) / 100;
+            return (
+              <article
+                key={order.id}
+                className="order-document space-y-5 bg-white py-4 [&+article]:mt-8"
+                data-order-document={String(order.id)}
+              >
+                <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-900 pb-3">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                      Alcance del Reporte
-                    </span>
-                    <span className="font-bold text-slate-900 text-sm">
-                      {selectedReservation
-                        ? `Consolidado para Reserva #${selectedReservation.id} (${selectedReservation.guestsCount || 0} PAX)`
-                        : `Consolidado Global: ${orderCount} pedidos seleccionados`}
-                    </span>
+                    <p className="text-xs font-semibold uppercase tracking-widest">
+                      De Parras &amp; Pitz
+                    </p>
+                    <h1 className="text-2xl font-bold">Pedido #{order.id}</h1>
+                    <p className="text-sm">
+                      {details.reservationId
+                        ? `Reserva #${details.reservationId}`
+                        : 'Venta directa'}
+                    </p>
                   </div>
-                  <div className="text-right font-mono font-bold text-slate-900">
-                    {consolidatedItems.reduce(
-                      (acc, it) => acc + it.totalPortions,
-                      0,
-                    )}{' '}
-                    PORCIONES TOTALES
+                  <div className="text-sm">
+                    <p>
+                      <strong>Estado:</strong>{' '}
+                      {orderStatusLabels[order.status] || order.status}
+                    </p>
+                    <p>
+                      <strong>Creado:</strong> {displayDate(order.createdAt)}
+                    </p>
+                    <p>
+                      <strong>Pago:</strong>{' '}
+                      {paymentLabels[order.paymentMethod || ''] ||
+                        order.paymentMethod ||
+                        'Sin método registrado'}
+                    </p>
                   </div>
-                </div>
-
-                <div>
-                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 mb-2">
-                    Tabla Consolidada de Preparación en Cocina
-                  </h4>
-                  <table className="w-full text-left border-collapse text-xs border border-slate-300">
+                </header>
+                <section className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <h2 className="font-bold uppercase">Cliente y contacto</h2>
+                    <p className="break-words">{details.name}</p>
+                    <p className="break-all">
+                      {details.email || 'Sin correo registrado'}
+                    </p>
+                    <p>{details.phone || 'Sin teléfono registrado'}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="font-bold uppercase">Evento y entrega</h2>
+                    <p>
+                      <strong>Fecha:</strong> {displayDate(details.eventDate)}
+                    </p>
+                    <p>
+                      <strong>Hora:</strong>{' '}
+                      {details.time || 'Sin hora registrada'}
+                    </p>
+                    <p>
+                      <strong>Invitados:</strong>{' '}
+                      {details.guests ?? 'No corresponde'}
+                    </p>
+                    <p className="whitespace-pre-wrap break-words">
+                      <strong>Dirección:</strong>{' '}
+                      {details.address || 'Sin dirección registrada'}
+                    </p>
+                    <p>
+                      <strong>Ciudad:</strong>{' '}
+                      {details.city || 'Sin ciudad registrada'}
+                    </p>
+                  </div>
+                </section>
+                <section>
+                  <h2 className="mb-2 text-sm font-bold uppercase">
+                    Productos del pedido
+                  </h2>
+                  <table className="w-full border-collapse text-left text-xs">
                     <thead>
-                      <tr className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] border-b border-slate-300">
-                        <th className="p-2 border-r border-slate-300">#</th>
-                        <th className="p-2 border-r border-slate-300">
-                          Platillo / Receta
-                        </th>
-                        <th className="p-2 border-r border-slate-300">
-                          Categoría
-                        </th>
-                        <th className="p-2 text-center border-r border-slate-300">
-                          Órdenes
-                        </th>
-                        <th className="p-2 text-center border-r border-slate-300">
-                          Unidades Base
-                        </th>
-                        <th className="p-2 text-center font-black bg-slate-200 text-slate-900 border-r border-slate-300">
-                          TOTAL PORCIONES A PRODUCIR
-                        </th>
-                        <th className="p-2 text-center">Check Jefe Cocina</th>
+                      <tr>
+                        {[
+                          'Producto / servicio',
+                          'Cantidad',
+                          'Precio unitario',
+                          'Subtotal',
+                        ].map((label) => (
+                          <th
+                            key={label}
+                            className="border border-slate-400 bg-slate-100 p-2"
+                          >
+                            {label}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {consolidatedItems.map((item, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          <td className="p-2 font-mono border-r border-slate-300 text-slate-500">
-                            {idx + 1}
+                    <tbody>
+                      {order.items.map((item, index) => (
+                        <tr key={item.id || `${item.productId}-${index}`}>
+                          <td className="border border-slate-300 p-2">
+                            <p className="whitespace-pre-wrap break-words font-semibold">
+                              {item.name ||
+                                item.product?.name ||
+                                'Producto no disponible'}
+                            </p>
+                            {item.category && (
+                              <p className="text-slate-600">{item.category}</p>
+                            )}
                           </td>
-                          <td className="p-2 font-bold text-slate-950 border-r border-slate-300">
-                            {item.name}
+                          <td className="border border-slate-300 p-2 text-right">
+                            {item.quantity}
                           </td>
-                          <td className="p-2 border-r border-slate-300 text-slate-600">
-                            {item.category}
+                          <td className="border border-slate-300 p-2 text-right">
+                            {money(item.price)}
                           </td>
-                          <td className="p-2 text-center font-mono border-r border-slate-300">
-                            {item.ordersCount}
-                          </td>
-                          <td className="p-2 text-center font-mono border-r border-slate-300">
-                            x{item.baseUnits}
-                          </td>
-                          <td className="p-2 text-center font-mono font-black text-sm bg-slate-50 border-r border-slate-300 text-slate-950">
-                            {item.totalPortions} porciones
-                          </td>
-                          <td className="p-2 text-center">
-                            <span className="inline-block w-5 h-5 border border-slate-400 rounded-sm"></span>
+                          <td className="border border-slate-300 p-2 text-right">
+                            {money(
+                              (Math.round(Number(item.price) * 100) *
+                                item.quantity) /
+                                100,
+                            )}
                           </td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot className="border-t-2 border-slate-900 font-bold bg-slate-100 text-xs">
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="p-2 text-slate-700 uppercase"
-                        >
-                          Gran Total de Producción en Cocina Central:
-                        </td>
-                        <td className="p-2 text-center font-black text-slate-950 text-base font-mono">
-                          {consolidatedItems.reduce(
-                            (acc, it) => acc + it.totalPortions,
-                            0,
-                          )}{' '}
-                          porciones
-                        </td>
-                        <td></td>
-                      </tr>
-                    </tfoot>
                   </table>
+                  {order.items.length === 0 && (
+                    <p className="py-3 text-sm">
+                      Este pedido no tiene productos registrados.
+                    </p>
+                  )}
+                </section>
+                <div className="order-totals ml-auto max-w-sm space-y-1 text-sm">
+                  <p className="flex justify-between gap-6">
+                    <span>Subtotal de productos</span>
+                    <strong>{money(subtotal)}</strong>
+                  </p>
+                  {adjustment !== 0 && (
+                    <p className="flex justify-between gap-6">
+                      <span>Impuestos, entrega y ajustes</span>
+                      <strong>{money(adjustment)}</strong>
+                    </p>
+                  )}
+                  <p className="flex justify-between gap-6 border-t border-slate-900 pt-2 text-lg">
+                    <strong>Total del pedido</strong>
+                    <strong>{money(details.total)}</strong>
+                  </p>
                 </div>
-              </div>
-            )}
-
-            {/* Bloque de Firmas de Validación Operativa */}
-            <div className="pt-8 border-t border-slate-300 grid grid-cols-3 gap-6 text-center text-[10px] text-slate-600 uppercase font-bold">
-              <div className="space-y-12">
-                <div className="border-b border-slate-400 mx-4"></div>
-                <p>
-                  Jefe de Cocina Central
-                  <br />
-                  <span className="text-[9px] font-normal text-slate-500">
-                    Preparación & Calidad
-                  </span>
-                </p>
-              </div>
-              <div className="space-y-12">
-                <div className="border-b border-slate-400 mx-4"></div>
-                <p>
-                  Responsable de Empaque
-                  <br />
-                  <span className="text-[9px] font-normal text-slate-500">
-                    Control de Despacho
-                  </span>
-                </p>
-              </div>
-              <div className="space-y-12">
-                <div className="border-b border-slate-400 mx-4"></div>
-                <p>
-                  Chofer / Logística de Campo
-                  <br />
-                  <span className="text-[9px] font-normal text-slate-500">
-                    Entrega en Local
-                  </span>
-                </p>
-              </div>
-            </div>
-          </div>
+                <section className="border-t border-slate-300 pt-3">
+                  <h2 className="mb-1 text-sm font-bold uppercase">
+                    Indicaciones y notas
+                  </h2>
+                  <p className="whitespace-pre-wrap break-words text-sm">
+                    {details.notes || 'Sin indicaciones adicionales'}
+                  </p>
+                </section>
+              </article>
+            );
+          })}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
