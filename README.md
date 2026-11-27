@@ -131,7 +131,7 @@ La migración de dependencias siguió las [guías oficiales de Astro 6](https://
 - Tema: los ajustes administrativos utilizan el mismo store persistido que la navegación.
 - Mantenimiento: el dashboard distingue un estado desconocido de una plataforma operativa.
 - Checkout y wizard: esperan la carga de promociones y catálogo antes de continuar. Los fallos al cargar productos no se confunden con un catálogo vacío.
-- Se añadieron regresiones y un workflow de GitHub Actions que ejecuta `npm run validate` en pushes a `union` y `main` y en pull requests hacia `main`.
+- Se añadieron regresiones y se verificó `npm run validate`. La incorporación del workflow de GitHub Actions queda pendiente: GitHub rechazó su publicación porque el token configurado no dispone del permiso `workflow`. Las correcciones se publican sin ese archivo.
 
 El informe `REVISION-2026-11-04.md` es histórico: algunos hallazgos ya cambiaron. Por ejemplo, el backend actual ya dispone de `GET /orders/admin` y el panel de cocina lo utiliza. En esta intervención se revisó ese contrato sin modificar ni publicar el repositorio del backend.
 
