@@ -539,7 +539,7 @@ export const ReservationDetailModal = ({
                               className="w-full h-full object-cover"
                               onError={(e) => {
                                 (e.target as HTMLImageElement).src =
-                                  'https://placehold.co/400x400/1a1210/d8b892?text=Sin+Imagen';
+                                  '/image-placeholder.svg';
                               }}
                             />
                           </div>
@@ -614,7 +614,7 @@ export const ReservationDetailModal = ({
 
                 {reservation.status === 'approved' && (
                   <a
-                    href={`/user/pagar-reserva?reservationId=${reservation.id}&amount=${finalTotal.toFixed(2)}`}
+                    href={`/user/pagar-reserva?reservationId=${reservation.id}`}
                     className="inline-flex items-center gap-2 px-5 py-2.5 bg-ember hover:brightness-110 text-char-deep text-xs font-bold rounded-xl transition-all shadow-md shadow-amber-500/10 cursor-pointer"
                   >
                     <CreditCard size={14} /> Pagar Reserva{' '}

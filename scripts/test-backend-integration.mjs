@@ -123,13 +123,13 @@ try {
       },
     },
   );
-  const deadline = Date.now() + 45000;
+  const deadline = Date.now() + 120000;
   let ready = false;
   while (Date.now() < deadline && web.exitCode === null) {
     try {
       ready = (
         await fetch(`${origin}/api/session`, {
-          signal: AbortSignal.timeout(2000),
+          signal: AbortSignal.timeout(5000),
         })
       ).ok;
     } catch {

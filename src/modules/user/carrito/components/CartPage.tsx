@@ -142,7 +142,7 @@ export default function CartPage() {
                         loading="lazy"
                         onError={(e) => {
                           (e.target as HTMLImageElement).src =
-                            'https://placehold.co/400x400/1a1210/d8b892?text=Sin+Imagen';
+                            '/image-placeholder.svg';
                         }}
                       />
                       {item.promoLabel && (

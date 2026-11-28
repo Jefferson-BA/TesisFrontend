@@ -412,7 +412,7 @@ function UserOrdersContent() {
 
                           {res.status === 'approved' && (
                             <a
-                              href={`/user/pagar-reserva?reservationId=${res.id}&amount=${Number(res.totalAmount || 0).toFixed(2)}`}
+                              href={`/user/pagar-reserva?reservationId=${res.id}`}
                               className="inline-flex items-center gap-2 px-4 py-2 bg-ember hover:brightness-110 text-char-deep text-xs font-bold rounded-xl transition-all shadow-sm"
                             >
                               <CreditCard size={14} /> Pagar Reserva{' '}

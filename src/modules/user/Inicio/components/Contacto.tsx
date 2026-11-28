@@ -1,3 +1,9 @@
+import { whatsappLink } from '@/lib/contact';
+import { QueryProvider } from '@/components/shared/QueryProvider';
+import { usePublicContact } from '@/modules/shared/hooks/usePublicContact';
+import { PrivacyModal } from '@/modules/shared/legal/PrivacyModal';
+import { TermsModal } from '@/modules/shared/legal/TermsModal';
+import { useState } from 'react';
 // src/modules/user/Inicio/components/Contacto.tsx
 
 import { MailIcon } from '@/modules/user/shared/icons/MailIcon';
@@ -11,27 +17,34 @@ interface ContactItem {
   href?: string;
 }
 
-const CONTACTO: ContactItem[] = [
-  {
-    icon: PhoneIcon,
-    titulo: 'Teléfono',
-    valor: '+51 987 654 321',
-    href: 'tel:+51987654321',
-  },
-  {
-    icon: MailIcon,
-    titulo: 'Email',
-    valor: 'contacto@deparraspitz.com',
-    href: 'mailto:contacto@deparraspitz.com',
-  },
-  {
-    icon: MapPinIcon,
-    titulo: 'Ubicación',
-    valor: 'Av. Principal 123, Lima, Perú',
-  },
-];
-
-export const Contacto = () => {
+function ContactContent() {
+  const { data, isError } = usePublicContact();
+  const [legal, setLegal] = useState<'privacy' | 'terms' | null>(null);
+  const contactItems: ContactItem[] = [
+    ...(data?.phone && whatsappLink(data.phone)
+      ? [
+          {
+            icon: PhoneIcon,
+            titulo: 'Teléfono',
+            valor: data.phone,
+            href: `tel:${data.phone.replace(/[^+0-9]/g, '')}`,
+          },
+        ]
+      : []),
+    ...(data?.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)
+      ? [
+          {
+            icon: MailIcon,
+            titulo: 'Email',
+            valor: data.email,
+            href: `mailto:${data.email}`,
+          },
+        ]
+      : []),
+    ...(data?.address
+      ? [{ icon: MapPinIcon, titulo: 'Ubicación', valor: data.address }]
+      : []),
+  ];
   return (
     <section
       id="contacto"
@@ -57,7 +70,7 @@ export const Contacto = () => {
 
         {/* Tarjetas */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {CONTACTO.map((item, i) => (
+          {contactItems.map((item, i) => (
             <div
               key={i}
               className="group rounded-3xl p-10 text-center hover:border-ember/30 hover:-translate-y-1 transition-all duration-300 shadow-xl flex flex-col items-center
@@ -152,19 +165,22 @@ export const Contacto = () => {
               Contacto
             </h3>
             <ul className="space-y-4 text-sm font-light text-muted-foreground">
-              <li className="flex items-center gap-3">
-                <PhoneIcon className="w-4 h-4 text-ember/80 shrink-0" />
-                <span>+51 987 654 321</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <MailIcon className="w-4 h-4 text-ember/80 shrink-0" />
-                <span className="truncate">contacto@deparraspitz.com</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <MapPinIcon className="w-4 h-4 text-ember/80 shrink-0" />
-                <span>Av. Principal 123, Lima, Perú</span>
-              </li>
+              {contactItems.map((item) => (
+                <li key={item.titulo} className="flex items-center gap-3">
+                  <item.icon className="w-4 h-4 text-ember/80 shrink-0" />
+                  {item.href ? (
+                    <a href={item.href}>{item.valor}</a>
+                  ) : (
+                    <span>{item.valor}</span>
+                  )}
+                </li>
+              ))}
             </ul>
+            {isError && (
+              <p role="alert" className="text-sm text-muted-foreground">
+                No se pudieron cargar los datos de contacto.
+              </p>
+            )}
           </div>
 
           {/* Horarios */}
@@ -190,16 +206,31 @@ export const Contacto = () => {
           <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-light text-muted-foreground">
             <p>© 2026 DeParraSpitz. Todos los derechos reservados.</p>
             <div className="flex gap-6">
-              <a href="#" className="hover:text-ember transition-colors">
+              <button
+                type="button"
+                onClick={() => setLegal('privacy')}
+                className="hover:text-ember transition-colors"
+              >
                 Política de Privacidad
-              </a>
-              <a href="#" className="hover:text-ember transition-colors">
+              </button>
+              <button
+                type="button"
+                onClick={() => setLegal('terms')}
+                className="hover:text-ember transition-colors"
+              >
                 Términos de Servicio
-              </a>
+              </button>
             </div>
           </div>
         </div>
       </footer>
+      <PrivacyModal open={legal === 'privacy'} onClose={() => setLegal(null)} />
+      <TermsModal open={legal === 'terms'} onClose={() => setLegal(null)} />
     </section>
   );
-};
+}
+export const Contacto = () => (
+  <QueryProvider>
+    <ContactContent />
+  </QueryProvider>
+);

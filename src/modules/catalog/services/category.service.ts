@@ -1,4 +1,4 @@
-import { api as axios } from '@/api/axios';
+import { api } from '@/api/axios';
 import type {
   Category,
   CreateCategoryDTO,
@@ -7,22 +7,22 @@ import type {
 
 export const categoryService = {
   getAll: async (): Promise<Category[]> => {
-    const response = await axios.get('/categories'); // Asegúrate que este endpoint coincida con tu backend
+    const response = await api.get('/categories');
     return response.data;
   },
 
   create: async (data: CreateCategoryDTO): Promise<Category> => {
-    const response = await axios.post('/categories', data);
+    const response = await api.post('/categories', data);
     return response.data;
   },
 
   update: async (id: string, data: UpdateCategoryDTO): Promise<Category> => {
-    const response = await axios.patch(`/categories/${id}`, data);
+    const response = await api.patch(`/categories/${id}`, data);
     return response.data;
   },
 
   delete: async (id: string): Promise<void> => {
-    await axios.delete(`/categories/${id}`);
+    await api.delete(`/categories/${id}`);
   },
 };
 export const getCategories = categoryService.getAll;

@@ -12,6 +12,7 @@ const allowedRoots = new Set([
   'auth',
   'users',
   'products',
+  'settings',
   'categories',
   'promotions',
   'reservations',

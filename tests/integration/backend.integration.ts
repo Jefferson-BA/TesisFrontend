@@ -69,6 +69,11 @@ beforeAll(async () => {
 });
 
 describe('Astro and Nest over HTTP', () => {
+  it('publica únicamente los campos de contacto que consume el frontend', async () => {
+    const { data } = await api.get('/settings/public');
+    expect(data).toEqual({ phone: '', email: '', address: '' });
+    expect(Object.keys(data).sort()).toEqual(['address', 'email', 'phone']);
+  });
   it('loads the actual paginated catalog and active promotion contracts through the proxy', async () => {
     expect(await getProducts()).toEqual(
       expect.arrayContaining([

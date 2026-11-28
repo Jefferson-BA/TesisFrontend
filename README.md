@@ -183,3 +183,12 @@ Las compras directas aparecen en el perfil. Las órdenes pendientes se pueden re
 La prueba `npm run test:integration` inicia puertos temporales, el proxy Astro y controladores Nest reales de ambos repositorios. Valida sesión, catálogo, cotización, reservas, aprobación, órdenes, permisos y archivo. Su persistencia es en memoria y el resultado del pago es simulado: no valida PostgreSQL ni la conexión real a Culqi. Se detienen los procesos creados por la prueba al terminar.
 
 Verificación de esta entrega: pruebas unitarias de ambos proyectos, HTTP de Nest y contratos Astro–Nest; compilaciones y análisis de tipos/lint. 3DS, conciliación de reembolsos y pruebas de aceptación con servicios externos continúan fuera de esta entrega.
+
+
+## Comprobación de rutas y enlaces
+
+`npm run check:connections` contrasta estáticamente las llamadas HTTP del frontend con los decoradores de rutas de Nest del repositorio asociado. También revisa enlaces internos literales contra páginas Astro y recursos públicos. Se ejecuta antes de `npm run test:integration`; requiere ambos repositorios o `BACKEND_PROJECT_DIR`. No sustituye probar enlaces construidos desde datos ni garantiza disponibilidad de proveedores externos.
+
+Los contactos públicos se consultan en `GET /settings/public`. Configurar `SUPPORT_PHONE`, `SUPPORT_EMAIL` y `SUPPORT_ADDRESS` en el backend; los valores existentes en la configuración de base de datos tienen prioridad. Cuando no hay datos válidos, no se generan destinos de contacto ficticios. WhatsApp normaliza teléfonos móviles peruanos al prefijo 51. Los enlaces de términos y privacidad abren los documentos de la aplicación. Las imágenes sin contenido utilizan un recurso SVG local.
+
+Culqi, OpenRouter y las fotografías externas mantienen sus URLs de proveedor: son integraciones y recursos externos deliberados. Las URLs de API y archivos del despliegue siguen configurándose con las variables de entorno documentadas.

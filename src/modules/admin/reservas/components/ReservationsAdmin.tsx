@@ -1,3 +1,4 @@
+import { whatsappLink } from '@/lib/contact';
 import { canChangeReservationStatus } from '@/modules/reservations/utils/status';
 import { formatEventDate } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
@@ -337,22 +338,23 @@ export default function ReservationsAdmin() {
                             <Package className="w-4 h-4" />
                           </button>
                           <a
-                            href={
-                              res.user?.phone
-                                ? `https://wa.me/${res.user.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`¡Hola ${res.user.name || ''}! Te saluda el equipo administrativo. Nos comunicamos contigo respecto a tu reserva para el día ${formatEventDate(res.eventDate)}.`)}`
-                                : '#'
-                            }
+                            href={whatsappLink(
+                              res.user?.phone,
+                              `¡Hola ${res.user?.name || ''}! Nos comunicamos respecto a tu reserva para el día ${formatEventDate(res.eventDate)}.`,
+                            )}
+                            aria-disabled={!whatsappLink(res.user?.phone)}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) =>
-                              !res.user?.phone && e.preventDefault()
+                              !whatsappLink(res.user?.phone) &&
+                              e.preventDefault()
                             }
                             title={
-                              res.user?.phone
-                                ? `Enviar WhatsApp a ${res.user.phone}`
+                              whatsappLink(res.user?.phone)
+                                ? `Enviar WhatsApp a ${res.user?.phone}`
                                 : 'No hay teléfono registrado'
                             }
-                            className={`${THEME.actionBtnBase} ${res.user?.phone ? 'text-muted-foreground hover:text-emerald-500 hover:bg-emerald-500/10' : 'text-muted-foreground/30 cursor-not-allowed'}`}
+                            className={`${THEME.actionBtnBase} ${whatsappLink(res.user?.phone) ? 'text-muted-foreground hover:text-emerald-500 hover:bg-emerald-500/10' : 'text-muted-foreground/30 cursor-not-allowed'}`}
                           >
                             <Phone className="w-4 h-4" />
                           </a>

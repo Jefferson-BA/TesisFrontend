@@ -1,6 +1,6 @@
 export function getImageUrl(
   value?: string | null,
-  fallback = 'https://placehold.co/400x400',
+  fallback = '/image-placeholder.svg',
 ) {
   if (!value) return fallback;
   if (/^https?:\/\//i.test(value)) return value;
