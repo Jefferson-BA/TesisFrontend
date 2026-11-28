@@ -1,3 +1,4 @@
+import { useBasketQuote } from '@/modules/catalog/hooks/useBasketQuote';
 import { getErrorMessage } from '@/lib/errors';
 import { useCartStore } from '@/modules/cart/store/cartStore';
 import { useCatalog } from '@/modules/catalog/hooks/useCatalog';
@@ -20,6 +21,7 @@ export const useReservationWizard = () => {
   const { user, loadingUser } = useUser();
   const { products: productsQuery, promotions: promosQuery } = useCatalog();
   const cart = useCartStore((state) => state.cart);
+  const quote = useBasketQuote(cart);
   const clearCart = useCartStore((state) => state.clearCart);
   const syncPromotions = useCartStore((state) => state.syncPromotions);
   const [formData, setFormData] = useState<ReservationFormData>({
@@ -115,12 +117,16 @@ export const useReservationWizard = () => {
       toast.error('Actualiza el catálogo antes de reservar');
       return;
     }
+    if (quote.isPending || quote.isError || !quote.data?.meetsMinimum) {
+      toast.error('Revisa la cotización antes de reservar');
+      return;
+    }
     submitting.current = true;
     setIsLoadingSubmit(true);
     try {
       await createReservation(buildReservationPayload(formData, cart));
       clearCart();
-      toast.success('Reserva creada. Podr?s pagar cuando sea aprobada.');
+      toast.success('Reserva creada. Podrás pagar cuando sea aprobada.');
       window.location.assign('/user/profile');
     } catch (error) {
       toast.error(getErrorMessage(error, 'No se pudo enviar la reserva'));
@@ -140,6 +146,7 @@ export const useReservationWizard = () => {
     isLoadingSubmit,
     cart,
     cartTotal:
+      quote.data?.subtotal ??
       cart.reduce(
         (total, item) => total + Math.round(item.price * 100) * item.quantity,
         0,

@@ -3,6 +3,7 @@ import type { AstroCookies } from 'astro';
 export const SESSION_COOKIE = 'deparraspitz-session';
 export function backendURL(path: string, search = ''): URL {
   const base =
+    process.env.API_URL ||
     import.meta.env.API_URL ||
     import.meta.env.PUBLIC_API_URL ||
     (import.meta.env.DEV ? 'http://localhost:3000' : '');

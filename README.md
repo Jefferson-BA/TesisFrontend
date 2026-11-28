@@ -1,5 +1,40 @@
 # DeParraSpitz Frontend
 
+## Conexion con el backend
+
+El proyecto asociado es `C:/Miproyect/backend/backend`. En desarrollo, configurar
+`API_URL=http://localhost:3000` en el `.env` de este frontend. El servidor Astro
+consulta esa URL; el navegador utiliza `/api/session` y `/api/backend/*`, con el
+JWT en una cookie HttpOnly. `PUBLIC_API_URL` apunta al mismo backend para el
+chatbot y `PUBLIC_ASSET_URL` define el origen de las imagenes relativas.
+
+Puedes iniciar ambos proyectos desde la carpeta del backend:
+
+```powershell
+npm.cmd run dev:full
+```
+
+El frontend queda en `http://localhost:4321`. Ambos proyectos deben tener sus
+dependencias instaladas y el backend necesita su BD configurada. `Ctrl+C` detiene
+ambos procesos. Tambien se conservan los comandos individuales `npm.cmd run dev`
+en frontend y `npm.cmd run start:dev` en backend.
+
+Desde esta carpeta puedes comprobar la integracion:
+
+```powershell
+npm.cmd run test:integration
+```
+
+La prueba levanta Astro y los controladores reales de Nest en puertos temporales,
+usa los servicios del frontend y verifica sus peticiones por HTTP, cookies,
+permisos y DTOs. La persistencia y el pago son simulados y no utiliza la BD de
+trabajo. Si el backend esta en otra ubicacion, configurar `BACKEND_PROJECT_DIR`.
+
+Para despliegue, establecer `API_URL` en Vercel con la URL del backend Render,
+`PUBLIC_API_URL` con el origen publico de ese mismo backend y `CORS_ORIGINS` en
+Render con el origen HTTPS del frontend. El JWT y las claves privadas permanecen
+en el backend.
+
 Aplicación de catering y restaurante con Astro 7, React 19 y TypeScript. Incluye catálogo, carrito, reservas, pagos con Culqi, perfil y paneles de administración.
 
 ## Requisitos y arranque
@@ -136,3 +171,15 @@ La migración de dependencias siguió las [guías oficiales de Astro 6](https://
 El informe `REVISION-2026-11-04.md` es histórico: algunos hallazgos ya cambiaron. Por ejemplo, el backend actual ya dispone de `GET /orders/admin` y el panel de cocina lo utiliza. En esta intervención se revisó ese contrato sin modificar ni publicar el repositorio del backend.
 
 Siguen pendientes la integración completa de 3DS y las mejoras financieras descritas en aquel informe. Las validaciones automáticas no realizan cobros, no ejecutan migraciones y no prueban el despliegue remoto ni sustituyen una prueba de aceptación con Culqi y PostgreSQL de pruebas.
+
+
+## Integración de cotizaciones y recuperación de compras
+
+El frontend de esta versión requiere el backend que implementa `POST /products/quote`.
+El carrito y el resumen de reserva muestran subtotal, impuestos, delivery, mínimo y total recibidos de Nest. La cotización no crea registros ni congela precios: al crear la orden o reserva el backend valida otra vez utilizando la misma función de cálculo. No se envían precios ni cargos desde el navegador.
+
+Las compras directas aparecen en el perfil. Las órdenes pendientes se pueden reabrir mediante `/checkout?orderId=ID`; Nest comprueba que pertenezcan al usuario. Crear una orden conserva su ID en la URL para recuperarla tras una recarga. Antes de cobrar, la pasarela consulta el estado del intento ya existente. El carrito de una compra diferente no se vacía al terminar una orden recuperada.
+
+La prueba `npm run test:integration` inicia puertos temporales, el proxy Astro y controladores Nest reales de ambos repositorios. Valida sesión, catálogo, cotización, reservas, aprobación, órdenes, permisos y archivo. Su persistencia es en memoria y el resultado del pago es simulado: no valida PostgreSQL ni la conexión real a Culqi. Se detienen los procesos creados por la prueba al terminar.
+
+Verificación de esta entrega: pruebas unitarias de ambos proyectos, HTTP de Nest y contratos Astro–Nest; compilaciones y análisis de tipos/lint. 3DS, conciliación de reembolsos y pruebas de aceptación con servicios externos continúan fuera de esta entrega.

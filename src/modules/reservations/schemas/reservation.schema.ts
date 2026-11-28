@@ -20,10 +20,18 @@ export const contactSchema = z.object({
     .string()
     .trim()
     .regex(/^\+?[0-9\s-]{9,18}$/, 'Ingresa un teléfono válido'),
-  city: z.string().trim().min(2, 'Ingresa la ciudad'),
+  city: z
+    .string()
+    .trim()
+    .min(2, 'Ingresa la ciudad')
+    .max(100, 'La ciudad es demasiado larga'),
 });
 export const logisticsSchema = z.object({
-  address: z.string().trim().min(5, 'Ingresa la dirección del evento'),
+  address: z
+    .string()
+    .trim()
+    .min(5, 'Ingresa la dirección del evento')
+    .max(255, 'La dirección es demasiado larga'),
   date: z
     .string()
     .date('Selecciona una fecha válida')
@@ -41,7 +49,8 @@ export const logisticsSchema = z.object({
       'Ingresa una cantidad entera de invitados mayor a cero',
     )
     .refine(
-      (value) => Number.isSafeInteger(Number(value)),
+      (value) =>
+        Number.isSafeInteger(Number(value)) && Number(value) <= 2147483647,
       'Cantidad de invitados inválida',
     ),
   eventType: z.string().trim().min(1, 'Selecciona el tipo de evento'),
@@ -63,6 +72,7 @@ export function buildReservationPayload(
   const data = reservationSchema.parse(form);
   if (
     !cart.length ||
+    cart.length > 100 ||
     cart.some(
       (item) => !Number.isSafeInteger(item.quantity) || item.quantity < 1,
     )

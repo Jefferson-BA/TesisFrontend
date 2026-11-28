@@ -1,3 +1,4 @@
+import { BasketQuotePanel } from '@/modules/catalog/components/BasketQuotePanel';
 import { QueryProvider } from '@/components/shared/QueryProvider';
 // src/modules/user/reservas/components/ReservationWizard.tsx
 
@@ -92,13 +93,16 @@ function ReservationWizardContent() {
                 />
               )}
               {wizard.currentStep === 4 && (
-                <Step4Payment
-                  formData={wizard.formData}
-                  setFormData={wizard.setFormData}
-                  cartTotal={cartTotal}
-                  cart={cart}
-                  goToStep={wizard.setCurrentStep}
-                />
+                <>
+                  <Step4Payment
+                    formData={wizard.formData}
+                    setFormData={wizard.setFormData}
+                    cartTotal={cartTotal}
+                    cart={cart}
+                    goToStep={wizard.setCurrentStep}
+                  />
+                  <BasketQuotePanel items={cart} />
+                </>
               )}
             </motion.div>
           </AnimatePresence>

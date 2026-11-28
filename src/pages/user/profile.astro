@@ -3,6 +3,7 @@
 export const prerender = false;
 
 import UserLayout from '@/layouts/UserLayout.astro';
+import UserPurchases from '@/modules/user/components/UserPurchases';
 import UserOrders from '@/modules/user/components/UserOrders';
 import UserProfileCard from '@/modules/user/components/UserProfileCard';
 ---
@@ -26,6 +27,7 @@ import UserProfileCard from '@/modules/user/components/UserProfileCard';
 
       <div class="lg:col-span-2">
         <UserOrders client:visible />
+        <UserPurchases client:visible />
       </div>
     </section>
   </main>

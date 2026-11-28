@@ -1,10 +1,14 @@
+import { QueryProvider } from '@/components/shared/QueryProvider';
+import { BasketQuotePanel } from '@/modules/catalog/components/BasketQuotePanel';
+import { useBasketQuote } from '@/modules/catalog/hooks/useBasketQuote';
 // src/modules/user/checkout/components/CheckoutPage.tsx
 
 import { getErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 import { useCartStore } from '@/modules/cart/store/cartStore';
 import { checkoutSchema } from '@/modules/orders/schemas/checkout.schema';
-import { createOrder } from '@/modules/orders/services/order.service';
+import { createOrder, getOrder } from '@/modules/orders/services/order.service';
+import type { Order } from '@/modules/orders/interfaces/order.interface';
 import { CulqiPayment } from '@/modules/payments/components/CulqiPayment';
 import { getActivePromotions } from '@/modules/promotions/services/promotion.service';
 import { useUser } from '@/modules/user/hooks/useUser';
@@ -22,11 +26,12 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-export default function CheckoutPage() {
+function CheckoutContent() {
   const cart = useCartStore((s) => s.cart);
   const clearCart = useCartStore((s) => s.clearCart);
   const syncPromotions = useCartStore((s) => s.syncPromotions);
   const { user } = useUser();
+  const userId = user?.id;
 
   const [shippingAddress, setShippingAddress] = useState('');
   const [city, setCity] = useState('');
@@ -35,8 +40,58 @@ export default function CheckoutPage() {
   const [promotionsError, setPromotionsError] = useState(false);
   const [isCulqiOpen, setIsCulqiOpen] = useState(false);
   const [orderId, setOrderId] = useState('');
+  const quote = useBasketQuote(cart, !orderId);
   const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const isCreatingOrderRef = useRef(false);
+  const [recovering, setRecovering] = useState(true);
+  const [recoveryError, setRecoveryError] = useState('');
+  const [recoveredOrder, setRecoveredOrder] = useState<Order | null>(null);
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get(
+      'orderId',
+    );
+    if (!requested) {
+      setRecovering(false);
+      return;
+    }
+    if (!userId) return;
+    let active = true;
+    void getOrder(requested)
+      .then((order) => {
+        if (!active) return;
+        if (
+          order.reservationId ||
+          !['pending', 'failed'].includes(order.status)
+        ) {
+          setRecoveryError(
+            'Esta orden ya fue procesada o corresponde a una reserva. Revisa su estado en tu perfil.',
+          );
+          return;
+        }
+        if (
+          !Number.isFinite(Number(order.totalAmount)) ||
+          Number(order.totalAmount) <= 0
+        )
+          throw new Error('Importe de orden inválido');
+        setOrderId(String(order.id));
+        setServerTotal(Number(order.totalAmount));
+        setShippingAddress(order.shippingAddress || order.address || '');
+        setCity(order.city || '');
+        setRecoveredOrder(order);
+      })
+      .catch((error: unknown) => {
+        if (active)
+          setRecoveryError(
+            getErrorMessage(error, 'No se pudo recuperar la orden.'),
+          );
+      })
+      .finally(() => {
+        if (active) setRecovering(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   useEffect(() => {
     getActivePromotions()
@@ -49,23 +104,30 @@ export default function CheckoutPage() {
       .finally(() => setLoadingPromotions(false));
   }, [syncPromotions]);
 
-  const rawSubtotal = cart.reduce((acc, item) => {
-    const base =
-      item.originalPrice !== undefined
-        ? Number(item.originalPrice)
-        : Number(item.price);
-    return acc + base * Number(item.quantity);
-  }, 0);
+  const rawSubtotal = recoveredOrder
+    ? recoveredOrder.items.reduce(
+        (sum, item) => sum + Number(item.price) * item.quantity,
+        0,
+      )
+    : cart.reduce((acc, item) => {
+        const base =
+          item.originalPrice !== undefined
+            ? Number(item.originalPrice)
+            : Number(item.price);
+        return acc + base * Number(item.quantity);
+      }, 0);
 
-  const subtotal = cart.reduce(
-    (acc, item) => acc + Number(item.price) * Number(item.quantity),
-    0,
-  );
+  const subtotal = recoveredOrder
+    ? rawSubtotal
+    : cart.reduce(
+        (acc, item) => acc + Number(item.price) * Number(item.quantity),
+        0,
+      );
   const discountSavings = Math.max(0, rawSubtotal - subtotal);
-  const totalAmount = serverTotal ?? subtotal;
+  const totalAmount = serverTotal ?? quote.data?.total ?? subtotal;
 
   const handleSuccess = () => {
-    clearCart();
+    if (!recoveredOrder) clearCart();
     setIsCulqiOpen(false);
     setOrderId('');
     toast.success('¡Pago exitoso! Redirigiendo a tu perfil...');
@@ -88,7 +150,11 @@ export default function CheckoutPage() {
       toast.error(delivery.error.issues[0].message);
       return;
     }
-    if (loadingPromotions) return;
+    if (loadingPromotions || quote.isPending) return;
+    if (quote.isError || !quote.data?.meetsMinimum) {
+      toast.error('Revisa la cotización antes de continuar');
+      return;
+    }
     if (promotionsError) {
       toast.error('Actualiza las promociones antes de continuar');
       return;
@@ -128,6 +194,9 @@ export default function CheckoutPage() {
         id: 'create-order',
       });
       setOrderId(String(realOrderId));
+      const resumeURL = new URL(window.location.href);
+      resumeURL.searchParams.set('orderId', String(realOrderId));
+      window.history.replaceState({}, '', resumeURL);
       setIsCulqiOpen(true);
     } catch (error) {
       toast.error(getErrorMessage(error, 'No se pudo generar la orden.'), {
@@ -138,6 +207,22 @@ export default function CheckoutPage() {
       isCreatingOrderRef.current = false;
     }
   };
+
+  if (recovering)
+    return (
+      <p role="status" className="p-8 text-center">
+        Recuperando orden...
+      </p>
+    );
+  if (recoveryError)
+    return (
+      <div role="alert" className="p-8 text-center">
+        <p>{recoveryError}</p>
+        <a className="underline" href="/user/profile">
+          Volver a mis compras
+        </a>
+      </div>
+    );
 
   // ─── Carrito vacío ───
   if (cart.length === 0 && !orderId) {
@@ -187,63 +272,75 @@ export default function CheckoutPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">
             Productos
           </p>
-          {cart.map((item) => {
-            const hasDiscount = !!(
-              item.originalPrice && item.originalPrice > item.price
-            );
-            const unitOriginal =
-              item.originalPrice !== undefined
-                ? Number(item.originalPrice)
-                : Number(item.price);
-            const unitFinal = Number(item.price);
-            const qty = Number(item.quantity);
+          {recoveredOrder && (
+            <ul className="space-y-2">
+              {recoveredOrder.items.map((item, index) => (
+                <li key={item.id ?? index}>
+                  {item.quantity} ×{' '}
+                  {item.name || item.product?.name || 'Producto'} — S/{' '}
+                  {(Number(item.price) * item.quantity).toFixed(2)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!recoveredOrder &&
+            cart.map((item) => {
+              const hasDiscount = !!(
+                item.originalPrice && item.originalPrice > item.price
+              );
+              const unitOriginal =
+                item.originalPrice !== undefined
+                  ? Number(item.originalPrice)
+                  : Number(item.price);
+              const unitFinal = Number(item.price);
+              const qty = Number(item.quantity);
 
-            return (
-              <div
-                key={item.id}
-                className="flex justify-between items-start text-sm py-1 border-b border-border/40 last:border-none"
-              >
-                <div className="flex-1 truncate mr-3">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-foreground truncate font-medium">
-                      {qty}x {item.name}
-                    </span>
-                    {item.promoLabel && (
-                      <span className="inline-flex items-center gap-0.5 bg-amber-500 text-black px-1.5 py-0.2 rounded-full font-black text-[9px] uppercase tracking-wider shrink-0">
-                        <Flame size={9} strokeWidth={3} />
-                        {item.promoLabel}
+              return (
+                <div
+                  key={item.id}
+                  className="flex justify-between items-start text-sm py-1 border-b border-border/40 last:border-none"
+                >
+                  <div className="flex-1 truncate mr-3">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-foreground truncate font-medium">
+                        {qty}x {item.name}
                       </span>
+                      {item.promoLabel && (
+                        <span className="inline-flex items-center gap-0.5 bg-amber-500 text-black px-1.5 py-0.2 rounded-full font-black text-[9px] uppercase tracking-wider shrink-0">
+                          <Flame size={9} strokeWidth={3} />
+                          {item.promoLabel}
+                        </span>
+                      )}
+                    </div>
+                    {hasDiscount && (
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        <span className="line-through text-muted-foreground/60 mr-1 font-mono">
+                          S/ {unitOriginal.toFixed(2)}
+                        </span>
+                        <span className="text-amber-500 font-semibold font-mono">
+                          S/ {unitFinal.toFixed(2)} c/u
+                        </span>
+                      </p>
                     )}
                   </div>
-                  {hasDiscount && (
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
-                      <span className="line-through text-muted-foreground/60 mr-1 font-mono">
-                        S/ {unitOriginal.toFixed(2)}
+                  <div className="text-right shrink-0">
+                    {hasDiscount && (
+                      <span className="block text-[10px] text-muted-foreground/60 line-through font-mono">
+                        S/ {(unitOriginal * qty).toFixed(2)}
                       </span>
-                      <span className="text-amber-500 font-semibold font-mono">
-                        S/ {unitFinal.toFixed(2)} c/u
-                      </span>
-                    </p>
-                  )}
-                </div>
-                <div className="text-right shrink-0">
-                  {hasDiscount && (
-                    <span className="block text-[10px] text-muted-foreground/60 line-through font-mono">
-                      S/ {(unitOriginal * qty).toFixed(2)}
-                    </span>
-                  )}
-                  <span
-                    className={cn(
-                      'font-mono font-bold',
-                      hasDiscount ? 'text-amber-500' : 'text-foreground',
                     )}
-                  >
-                    S/ {(unitFinal * qty).toFixed(2)}
-                  </span>
+                    <span
+                      className={cn(
+                        'font-mono font-bold',
+                        hasDiscount ? 'text-amber-500' : 'text-foreground',
+                      )}
+                    >
+                      S/ {(unitFinal * qty).toFixed(2)}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
         </div>
 
         {/* Totales */}
@@ -293,6 +390,12 @@ export default function CheckoutPage() {
             </span>
           </div>
         </div>
+
+        {!orderId && (
+          <div className="mb-6">
+            <BasketQuotePanel items={cart} />
+          </div>
+        )}
 
         {/* Email */}
         <div className="mb-8 rounded-xl border border-border bg-muted/20 p-4">
@@ -348,7 +451,14 @@ export default function CheckoutPage() {
             <button
               type="button"
               onClick={handlePagarClick}
-              disabled={isCreatingOrder || loadingPromotions || promotionsError}
+              disabled={
+                isCreatingOrder ||
+                loadingPromotions ||
+                promotionsError ||
+                quote.isPending ||
+                quote.isError ||
+                !quote.data?.meetsMinimum
+              }
               className={cn(
                 'w-full flex items-center justify-center gap-2 bg-ember hover:brightness-110 text-char-deep font-bold py-4 rounded-xl transition-all active:scale-[0.98] relative overflow-hidden group',
                 isCreatingOrder &&
@@ -391,5 +501,13 @@ export default function CheckoutPage() {
         )}
       </motion.div>
     </div>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <QueryProvider>
+      <CheckoutContent />
+    </QueryProvider>
   );
 }

@@ -43,7 +43,7 @@ export const getReservations = async (
   ).data;
 export const updateReservation = async (
   id: string | number,
-  data: Partial<ReservationPayload> & { status?: string },
+  data: { status: string },
 ): Promise<ReservationResponse> =>
   (await api.patch<ReservationResponse>(`/reservations/${id}`, data)).data;
 export const archiveReservation = async (

@@ -1,3 +1,4 @@
+import { BasketQuotePanel } from '@/modules/catalog/components/BasketQuotePanel';
 import { getImageUrl } from '@/lib/assets';
 // src/modules/user/carrito/components/CartPage.tsx
 
@@ -368,19 +369,7 @@ export default function CartPage() {
 
             <hr className="border-border" />
 
-            <div className="flex justify-between items-baseline">
-              <span className="text-muted-foreground text-sm font-semibold">
-                Estimación de productos
-              </span>
-              <span className="text-3xl font-black text-ember font-mono">
-                S/ {subtotal.toFixed(2)}
-              </span>
-            </div>
-
-            <p className="text-xs text-muted-foreground">
-              El total final incluirá los impuestos y cargos configurados por la
-              plataforma y se confirmará antes del pago.
-            </p>
+            <BasketQuotePanel items={cart} />
 
             <a
               href="/reservas"
