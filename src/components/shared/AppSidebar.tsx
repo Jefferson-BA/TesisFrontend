@@ -14,6 +14,7 @@ import {
 import { extractRole } from '@/lib/auth-utils';
 import {
   Activity,
+  Bot,
   Calendar,
   CreditCard,
   LayoutDashboard,
@@ -40,6 +41,7 @@ const baseMenuByRole = {
   ],
   superadmin: [
     { title: 'Panel Maestro', url: '/superadmin/dashboard', icon: ShieldCheck },
+    { title: 'Chatbot', url: '/superadmin/chatbot', icon: Bot },
     {
       title: 'Gestión de Usuarios',
       url: '/superadmin/manage-admins',

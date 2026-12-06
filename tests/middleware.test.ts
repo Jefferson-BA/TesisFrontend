@@ -78,24 +78,25 @@ describe('autorización de páginas', () => {
     ['user', '/admin/dashboard', '/'],
     ['admin', '/superadmin/dashboard', '/admin/dashboard'],
     ['superadmin', '/superadmin/dashboard', null],
+    ['user', '/superadmin/chatbot', '/'],
+    ['admin', '/superadmin/chatbot', '/admin/dashboard'],
+    ['superadmin', '/superadmin/chatbot', null],
     ['superadmin', '/admin/dashboard', null],
     ['user', '/user/profile', null],
   ])(
     'comprueba el rol %s contra %s usando el backend',
     async (role, path, destination) => {
-      const fetch = vi
-        .fn()
-        .mockResolvedValue(
-          Response.json({
-            user: {
-              id: 1,
-              email: 'user@example.com',
-              role,
-              acceptedTerms: true,
-              acceptedPrivacy: true,
-            },
-          }),
-        );
+      const fetch = vi.fn().mockResolvedValue(
+        Response.json({
+          user: {
+            id: 1,
+            email: 'user@example.com',
+            role,
+            acceptedTerms: true,
+            acceptedPrivacy: true,
+          },
+        }),
+      );
       vi.stubGlobal('fetch', fetch);
       const response = await onRequest(
         context(path, { cookies: { [SESSION_COOKIE]: 'verified-token' } })
@@ -136,19 +137,17 @@ describe('autorización de páginas', () => {
     async (acceptedTerms, acceptedPrivacy) => {
       vi.stubGlobal(
         'fetch',
-        vi
-          .fn()
-          .mockImplementation(async () =>
-            Response.json({
-              user: {
-                id: 1,
-                email: 'user@example.com',
-                role: 'user',
-                acceptedTerms,
-                acceptedPrivacy,
-              },
-            }),
-          ),
+        vi.fn().mockImplementation(async () =>
+          Response.json({
+            user: {
+              id: 1,
+              email: 'user@example.com',
+              role: 'user',
+              acceptedTerms,
+              acceptedPrivacy,
+            },
+          }),
+        ),
       );
       const cookies = { [SESSION_COOKIE]: 'valid-token' };
       const login = await onRequest(

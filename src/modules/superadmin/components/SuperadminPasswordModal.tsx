@@ -35,6 +35,7 @@ export interface SuperadminPasswordModalProps {
   reasonPlaceholder?: string;
   isLoading?: boolean;
   children?: React.ReactNode;
+  formatError?: (error: unknown) => string;
   onConfirm: (data: {
     superadminPassword: string;
     reason: string;
@@ -55,6 +56,8 @@ export function SuperadminPasswordModal({
   isLoading = false,
   children,
   onConfirm,
+  formatError = (error) =>
+    getErrorMessage(error, 'Error al ejecutar la acción.'),
 }: SuperadminPasswordModalProps) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -95,7 +98,7 @@ export function SuperadminPasswordModal({
       });
       onOpenChange(false);
     } catch (err) {
-      setError(getErrorMessage(err, 'Error al ejecutar la acción.'));
+      setError(formatError(err));
     }
   };
 

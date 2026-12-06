@@ -12,6 +12,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Activity,
+  Bot,
   CheckCircle2,
   ChevronRight,
   CreditCard,
@@ -197,7 +198,7 @@ export function SuperadminDashboardView() {
         </Card>
       </div>
 
-      {/* 🚀 Atajos Directos a los 4 Módulos */}
+      {/* 🚀 Atajos Directos a los Módulos */}
       <div className="grid gap-6 md:grid-cols-2">
         {/* Atajo 1: Gestión de Usuarios */}
         <Card className="bg-card border-border hover:border-primary/40 transition-all">
@@ -303,7 +304,7 @@ export function SuperadminDashboardView() {
               Configuración Crítica y Modo Mantenimiento
             </CardTitle>
             <CardDescription className="text-muted-foreground text-xs">
-              Modifica llaves API enmascaradas (Culqi, OpenAI, etc.) y activa el
+              Modifica las credenciales de pasarelas y servicios y activa el
               interruptor de bloqueo global por mantenimiento.
             </CardDescription>
           </CardHeader>
@@ -323,6 +324,30 @@ export function SuperadminDashboardView() {
             >
               <a href="/superadmin/settings">
                 <span>Configurar Sistema y Llaves API</span>
+                <ChevronRight className="h-4 w-4" />
+              </a>
+            </Button>
+          </CardContent>
+        </Card>
+        <Card className="bg-card border-border hover:border-primary/40 transition-all">
+          <CardHeader>
+            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+              <Bot className="h-5 w-5 text-amber-500" />
+              Chatbot
+            </CardTitle>
+            <CardDescription className="text-muted-foreground text-xs">
+              Gestiona el proveedor, el modelo y las credenciales del asistente
+              desde su sección dedicada.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button
+              asChild
+              variant="outline"
+              className="w-full border-border bg-card hover:bg-muted text-foreground text-xs justify-between"
+            >
+              <a href="/superadmin/chatbot">
+                <span>Administrar chatbot</span>
                 <ChevronRight className="h-4 w-4" />
               </a>
             </Button>

@@ -1,3 +1,4 @@
+import { isChatbotConfigKey } from '../types/chatbot-config.types';
 // src/modules/superadmin/components/SuperadminSettingsView.tsx
 
 import { Badge } from '@/components/ui/badge';
@@ -104,9 +105,14 @@ export function SuperadminSettingsView() {
   };
 
   // Agrupar configuraciones por categoría
-  const generalConfigs = configs.filter((c) => c.category === 'GENERAL');
-  const financialConfigs = configs.filter((c) => c.category === 'FINANCIAL');
-  const integrationConfigs = configs.filter(
+  const visibleConfigs = configs.filter(
+    (config) => !isChatbotConfigKey(config.key),
+  );
+  const generalConfigs = visibleConfigs.filter((c) => c.category === 'GENERAL');
+  const financialConfigs = visibleConfigs.filter(
+    (c) => c.category === 'FINANCIAL',
+  );
+  const integrationConfigs = visibleConfigs.filter(
     (c) => c.category === 'INTEGRATIONS' || c.isSecret,
   );
 

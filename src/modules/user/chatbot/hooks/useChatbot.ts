@@ -1,8 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { chatbotError } from '@/lib/chatbot-errors';
 import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from '../interfaces/chatbot.interface';
-import { askChatbot } from '../services/chatbot.service';
+import { askChatbot, CHATBOT_STATUS_KEY } from '../services/chatbot.service';
 
 export const useChatbot = () => {
+  const client = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -36,7 +40,7 @@ export const useChatbot = () => {
 
   const handleSend = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!inputValue.trim() || inputValue.length > 500) return;
+    if (isLoading || !inputValue.trim() || inputValue.length > 500) return;
 
     const userMsg = inputValue.trim();
     setMessages((prev) => [...prev, { role: 'user', content: userMsg }]);
@@ -46,13 +50,14 @@ export const useChatbot = () => {
     try {
       const reply = await askChatbot(userMsg);
       setMessages((prev) => [...prev, { role: 'ai', content: reply }]);
-    } catch {
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 503)
+        void client.invalidateQueries({ queryKey: CHATBOT_STATUS_KEY });
       setMessages((prev) => [
         ...prev,
         {
           role: 'ai',
-          content:
-            'Lo siento, tuve un problema de conexión. Intenta de nuevo más tarde.',
+          content: chatbotError(error, 'public'),
         },
       ]);
     } finally {

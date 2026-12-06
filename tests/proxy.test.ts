@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL } from '@/pages/api/backend/[...path]';
 import { SESSION_COOKIE } from '@/server/backend';
@@ -242,4 +243,76 @@ describe('proxy al backend', () => {
       expect((await ALL(input.context)).status).toBe(status);
     },
   );
+  it('allows public chatbot status without creating a visitor or leaking administrative configuration', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(Response.json({ available: false }));
+    vi.stubGlobal('fetch', fetch);
+    const input = context('/api/backend/chatbot/status');
+    input.context.params.path = 'chatbot/status';
+    const response = await ALL(input.context);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ available: false });
+    expect(input.cookies.set).not.toHaveBeenCalled();
+    expect(fetch.mock.calls[0][1].headers.has('X-Chatbot-Signature')).toBe(
+      false,
+    );
+  });
+  it('preserves the HMAC contract of public ask and signs only on the server', async () => {
+    const secret = 'isolated-test-proxy-secret-at-least-32-characters';
+    vi.stubEnv('CHATBOT_PROXY_SECRET', secret);
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ reply: 'Respuesta' }, { status: 201 }),
+      );
+    vi.stubGlobal('fetch', fetch);
+    const input = context('/api/backend/chatbot/ask', {
+      method: 'POST',
+      origin: 'https://frontend.test',
+      headers: { 'X-Chatbot-Signature': 'forged' },
+      body: { message: 'Consulta' },
+    });
+    input.context.params.path = 'chatbot/ask';
+    const response = await ALL(input.context);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ reply: 'Respuesta' });
+    const headers = fetch.mock.calls[0][1].headers as Headers;
+    expect(headers.get('X-Chatbot-Signature')).toBe(
+      createHmac('sha256', secret)
+        .update(
+          `${headers.get('X-Chatbot-Visitor')}:${headers.get('X-Chatbot-Timestamp')}`,
+        )
+        .digest('hex'),
+    );
+    expect(input.cookies.set).toHaveBeenCalledWith(
+      'chatbot-visitor',
+      expect.any(String),
+      expect.objectContaining({ httpOnly: true, secure: true }),
+    );
+    expect(
+      JSON.parse(new TextDecoder().decode(fetch.mock.calls[0][1].body)),
+    ).toEqual({ message: 'Consulta' });
+  });
+  it('keeps chatbot configuration private and passes role rejection from the backend', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ message: 'Forbidden' }, { status: 403 }),
+      );
+    vi.stubGlobal('fetch', fetch);
+    const anonymous = context('/api/backend/superadmin/config/chatbot');
+    anonymous.context.params.path = 'superadmin/config/chatbot';
+    expect((await ALL(anonymous.context)).status).toBe(401);
+    expect(fetch).not.toHaveBeenCalled();
+    const signed = context('/api/backend/superadmin/config/chatbot', {
+      cookies: { [SESSION_COOKIE]: 'server-token' },
+      headers: { Authorization: 'Bearer forged' },
+    });
+    signed.context.params.path = 'superadmin/config/chatbot';
+    expect((await ALL(signed.context)).status).toBe(403);
+    expect(fetch.mock.calls[0][1].headers.get('Authorization')).toBe(
+      'Bearer server-token',
+    );
+  });
 });

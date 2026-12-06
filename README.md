@@ -255,3 +255,34 @@ backend `1796660000000-Notifications` debe estar aplicada en producción antes d
 habilitar estas rutas; este frontend no ejecuta migraciones. Las pruebas de la
 campanita simulan respuestas HTTP y cubren errores, lectura, paginación, foco,
 actualización periódica, cambios de cuenta y cierre de sesión.
+
+
+## Plantilla del chatbot en Superadmin
+
+En `/superadmin/chatbot`, la sección de chatbot usa exclusivamente
+`GET/PATCH /superadmin/config/chatbot`. Permite configurar activación, proveedor,
+modelo, catálogo y límite de 64 a 4096 tokens. El guardado es
+parcial y exige confirmación de contraseña. Las claves IA heredadas se excluyen
+del formulario genérico, incluso si proceden de una caché antigua.
+
+El campo de token nuevo siempre inicia vacío. `hasApiKey` indica que existe uno
+guardado; omitir `apiKey` lo conserva. Cambiar proveedor exige un token y modelo
+nuevos; eliminarlo envía `enabled:false` y `removeApiKey:true`. Token introducido y
+contraseña solo viven en los controles de edición, se limpian al guardar y no se
+incluyen en cachés de mutaciones, localStorage ni logs. La disponibilidad mostrada
+es estructural: no certifica la validez remota del token, el saldo o los permisos
+del modelo.
+
+El widget consulta únicamente `/chatbot/status`; se oculta si devuelve false o
+falla la consulta, sin reintentos automáticos. Las preguntas mantienen
+`POST /chatbot/ask` con `{ message }`, respuesta `{ reply }` y la firma HMAC de
+Astro. Conservar `CHATBOT_PROXY_SECRET` privado e idéntico en ambos servidores;
+no es el token del proveedor IA. Guardar token y modelo para cada entorno desde
+su propio panel. El contrato y la migración de backend se describen en
+`../backend/docs/chatbot-template.md`; el frontend no ejecuta migraciones ni
+llamadas de prueba facturables a los proveedores.
+
+La sección Chatbot tiene acceso propio en el menú lateral de Superadmin y un
+atajo en el dashboard. Las instrucciones del asistente se administran directamente
+en el backend: el frontend no las muestra, no las conserva en su configuración
+validada ni las incluye en los PATCH.

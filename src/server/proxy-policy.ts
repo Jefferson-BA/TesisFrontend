@@ -11,6 +11,7 @@ const rules: [string, string, boolean?][] = [
   ['POST', 'auth/consent'],
   ['GET', 'notifications(?:/unread-count)?'],
   ['PATCH', 'notifications/(?:read-all|[a-fA-F0-9-]+/read)'],
+  ['GET', 'chatbot/status', true],
   ['POST', 'chatbot/ask', true],
   [
     'POST',

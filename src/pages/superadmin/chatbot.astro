@@ -1,0 +1,19 @@
+---
+import AdminLayout from '@/layouts/AdminLayout.astro';
+import { SuperadminChatbotPage } from '@/modules/superadmin/components/SuperadminChatbotPage';
+---
+
+<AdminLayout title="Chatbot | Panel Maestro">
+  <div class="space-y-6">
+    <header>
+      <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
+        Administración del chatbot
+      </h2>
+      <p class="text-muted-foreground text-sm mt-1">
+        Gestiona la disponibilidad, el proveedor y las credenciales del
+        asistente.
+      </p>
+    </header>
+    <SuperadminChatbotPage client:only="react" />
+  </div>
+</AdminLayout>

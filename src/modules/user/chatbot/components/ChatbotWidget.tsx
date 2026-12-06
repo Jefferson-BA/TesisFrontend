@@ -1,3 +1,9 @@
+import { QueryProvider } from '@/components/shared/QueryProvider';
+import { useQuery } from '@tanstack/react-query';
+import {
+  CHATBOT_STATUS_KEY,
+  getChatbotStatus,
+} from '../services/chatbot.service';
 // src/modules/user/chatbot/components/ChatbotWidget.tsx
 
 import { cn } from '@/lib/utils';
@@ -13,7 +19,7 @@ import {
 import ReactMarkdown from 'react-markdown';
 import { useChatbot } from '../hooks/useChatbot';
 
-export default function ChatbotWidget() {
+function ChatbotConversation() {
   const {
     isOpen,
     messages,
@@ -240,6 +246,7 @@ export default function ChatbotWidget() {
 
         <button
           onClick={toggleChat}
+          aria-label={isOpen ? 'Cerrar asistente' : 'Abrir asistente'}
           className="relative w-14 h-14 rounded-2xl flex items-center justify-center transition-all hover:scale-110 active:scale-95 group bg-gradient-to-br from-ember to-amber-400 shadow-[0_8px_28px_rgba(201,151,74,0.35)]"
         >
           <span className="absolute inset-0 rounded-2xl animate-ping opacity-30 group-hover:opacity-0 transition-opacity duration-500 bg-ember/40" />
@@ -251,5 +258,25 @@ export default function ChatbotWidget() {
         </button>
       </div>
     </div>
+  );
+}
+
+function AvailableChatbot() {
+  const status = useQuery({
+    queryKey: CHATBOT_STATUS_KEY,
+    queryFn: ({ signal }) => getChatbotStatus(signal),
+    retry: false,
+    staleTime: 30000,
+    refetchOnWindowFocus: true,
+  });
+  return !status.isError && status.data?.available === true ? (
+    <ChatbotConversation />
+  ) : null;
+}
+export default function ChatbotWidget() {
+  return (
+    <QueryProvider>
+      <AvailableChatbot />
+    </QueryProvider>
   );
 }
