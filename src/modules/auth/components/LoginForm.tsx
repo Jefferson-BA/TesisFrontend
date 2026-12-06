@@ -18,10 +18,9 @@ import { useForm } from 'react-hook-form';
 import { useLogin } from '../hooks/useLogin';
 import { loginSchema, type LoginFormData } from '../schemas/auth.schema';
 
-import {
-  LegalCheckboxes,
-  type LegalCheckboxesValue,
-} from '@/modules/shared/legal/LegalCheckboxes';
+import { PendingConsentForm } from './PendingConsentForm';
+import { useAuthStore } from '../store/authStore';
+import { hasCompleteConsent } from '../types/auth.types';
 import {
   useCallback,
   useEffect,
@@ -82,11 +81,13 @@ function LoginFormContent() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [ripples, setRipples] = useState<Ripple[]>([]);
-  const [legalError, setLegalError] = useState('');
-  const [legal, setLegal] = useState<LegalCheckboxesValue>({
-    acceptedTerms: false,
-    acceptedPrivacy: false,
-  });
+  const user = useAuthStore((state) => state.user);
+  const loadingSession = useAuthStore((state) => state.loading);
+  const sessionError = useAuthStore((state) => state.error);
+  const pendingConsent = user && !hasCompleteConsent(user);
+  useEffect(() => {
+    void useAuthStore.getState().loadSession();
+  }, []);
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -139,13 +140,6 @@ function LoginFormContent() {
   });
 
   const onSubmit = (data: LoginFormData) => {
-    if (!legal.acceptedTerms || !legal.acceptedPrivacy) {
-      setLegalError(
-        'Debes aceptar los Términos y Condiciones y la Política de Privacidad para continuar.',
-      );
-      return;
-    }
-    setLegalError('');
     login(data, {
       onSuccess: () => toast.success('¡Bienvenido al sistema! 🔥'),
       onError: () => toast.error('Credenciales incorrectas'),
@@ -220,104 +214,113 @@ function LoginFormContent() {
             <div className="lf-icon-bg">
               <ChefHat size={22} className="text-[var(--ember)]" />
             </div>
-            <h2 className="lf-title">Iniciar sesión</h2>
+            <h2 className="lf-title">
+              {pendingConsent ? 'Completa tu aceptación' : 'Iniciar sesión'}
+            </h2>
             <p className="lf-subtitle">
               Ingresa tus credenciales para acceder al panel administrativo.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="lf-body">
-            <div
-              className={`lf-field ${focusedField === 'email' ? 'focused' : ''}`}
-            >
-              <label className="lf-label" htmlFor="email">
-                Correo electrónico
-              </label>
-              <div className="lf-input-wrap">
-                <Mail size={16} className="lf-input-icon" />
-                <input
-                  {...register('email')}
-                  id="email"
-                  type="email"
-                  placeholder="usuario@deparraspitz.com"
-                  onFocus={() => setFocusedField('email')}
-                  onBlur={() => setFocusedField(null)}
-                  className="lf-input"
-                />
-                <div className="lf-input-underline" />
-              </div>
-              {errors.email && (
-                <p className="lf-error">{errors.email.message}</p>
+          {loadingSession ? (
+            <p role="status" className="lf-body">
+              Verificando sesión...
+            </p>
+          ) : pendingConsent ? (
+            <PendingConsentForm key={user.id} user={user} />
+          ) : (
+            <>
+              {sessionError && (
+                <p role="alert" className="lf-error">
+                  {sessionError}
+                </p>
               )}
-            </div>
-
-            <div
-              className={`lf-field ${focusedField === 'password' ? 'focused' : ''}`}
-            >
-              <label className="lf-label" htmlFor="password">
-                Contraseña
-              </label>
-              <div className="lf-input-wrap">
-                <Lock size={16} className="lf-input-icon" />
-                <input
-                  {...register('password')}
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  onFocus={() => setFocusedField('password')}
-                  onBlur={() => setFocusedField(null)}
-                  className="lf-input pr-10"
-                />
-                <button
-                  type="button"
-                  className="lf-toggle-password"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={
-                    showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
-                  }
+              <form onSubmit={handleSubmit(onSubmit)} className="lf-body">
+                <div
+                  className={`lf-field ${focusedField === 'email' ? 'focused' : ''}`}
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-                <div className="lf-input-underline" />
-              </div>
-              {errors.password && (
-                <p className="lf-error">{errors.password.message}</p>
-              )}
-            </div>
-
-            {/* Legal checkboxes */}
-            <LegalCheckboxes
-              value={legal}
-              onChange={(v) => {
-                setLegal(v);
-                if (legalError) setLegalError('');
-              }}
-              error={legalError}
-            />
-
-            <button
-              type="submit"
-              disabled={isPending}
-              className="lf-submit"
-              onClick={handleSubmitRipple}
-            >
-              {ripples.map((r) => (
-                <span
-                  key={r.id}
-                  className="lf-submit-ripple"
-                  style={{ left: r.x, top: r.y }}
-                />
-              ))}
-              {isPending ? (
-                <Loader2 size={18} className="animate-spin" />
-              ) : (
-                <div className="lf-submit-content">
-                  <span>Ingresar al sistema</span>
-                  <ArrowRight size={16} className="lf-submit-arrow" />
+                  <label className="lf-label" htmlFor="email">
+                    Correo electrónico
+                  </label>
+                  <div className="lf-input-wrap">
+                    <Mail size={16} className="lf-input-icon" />
+                    <input
+                      {...register('email')}
+                      id="email"
+                      type="email"
+                      placeholder="usuario@deparraspitz.com"
+                      onFocus={() => setFocusedField('email')}
+                      onBlur={() => setFocusedField(null)}
+                      className="lf-input"
+                    />
+                    <div className="lf-input-underline" />
+                  </div>
+                  {errors.email && (
+                    <p className="lf-error">{errors.email.message}</p>
+                  )}
                 </div>
-              )}
-            </button>
-          </form>
+
+                <div
+                  className={`lf-field ${focusedField === 'password' ? 'focused' : ''}`}
+                >
+                  <label className="lf-label" htmlFor="password">
+                    Contraseña
+                  </label>
+                  <div className="lf-input-wrap">
+                    <Lock size={16} className="lf-input-icon" />
+                    <input
+                      {...register('password')}
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      onFocus={() => setFocusedField('password')}
+                      onBlur={() => setFocusedField(null)}
+                      className="lf-input pr-10"
+                    />
+                    <button
+                      type="button"
+                      className="lf-toggle-password"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={
+                        showPassword
+                          ? 'Ocultar contraseña'
+                          : 'Mostrar contraseña'
+                      }
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                    <div className="lf-input-underline" />
+                  </div>
+                  {errors.password && (
+                    <p className="lf-error">{errors.password.message}</p>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="lf-submit"
+                  onClick={handleSubmitRipple}
+                >
+                  {ripples.map((r) => (
+                    <span
+                      key={r.id}
+                      className="lf-submit-ripple"
+                      style={{ left: r.x, top: r.y }}
+                    />
+                  ))}
+                  {isPending ? (
+                    <Loader2 size={18} className="animate-spin" />
+                  ) : (
+                    <div className="lf-submit-content">
+                      <span>Ingresar al sistema</span>
+                      <ArrowRight size={16} className="lf-submit-arrow" />
+                    </div>
+                  )}
+                </button>
+              </form>
+            </>
+          )}
 
           <div className="lf-footer">
             <p className="lf-footer-text">

@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/modules/notifications/components/NotificationBell';
 import { cn } from '@/lib/utils';
 import { useCartStore } from '@/modules/cart/store/cartStore';
 import { useUser } from '@/modules/user/hooks/useUser';
@@ -138,6 +139,7 @@ export function PublicNavbar() {
 
           {/* Acciones derecha */}
           <div className="relative z-10 flex items-center gap-2">
+            {mounted && user && <NotificationBell />}
             <ThemeToggle />
             <span className="navbar-divider-glass" />
 

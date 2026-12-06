@@ -9,7 +9,13 @@ export function backendURL(path: string, search = ''): URL {
     (import.meta.env.DEV ? 'http://localhost:3000' : '');
   if (!base) throw new Error('Falta configurar API_URL en el servidor');
   const url = new URL(base.endsWith('/') ? base : `${base}/`);
-  if (!['http:', 'https:'].includes(url.protocol))
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    url.search
+  )
     throw new Error('API_URL inválida');
   url.pathname = `${url.pathname}${path.replace(/^\/+/, '')}`;
   url.search = search;
@@ -22,7 +28,10 @@ export function clearSession(cookies: AstroCookies) {
 export function json(data: unknown, status = 200): Response {
   return Response.json(data, {
     status,
-    headers: { 'Cache-Control': 'no-store' },
+    headers: {
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
   });
 }
 export function isSameOrigin(request: Request): boolean {

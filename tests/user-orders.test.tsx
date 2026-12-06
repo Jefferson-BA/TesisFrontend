@@ -1,8 +1,35 @@
+import type { ReactNode } from 'react';
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Reservation } from '@/modules/reservations/interfaces/reservation.interface';
 import UserOrders from '@/modules/user/components/UserOrders';
+
+// These tests exercise navigation and ownership, not browser animation timing.
+vi.mock('framer-motion', () => ({
+  AnimatePresence: ({ children }: { children: ReactNode }) => children,
+  motion: {
+    div: ({
+      children,
+      className,
+      id,
+    }: {
+      children?: ReactNode;
+      className?: string;
+      id?: string;
+    }) => (
+      <div className={className} id={id}>
+        {children}
+      </div>
+    ),
+  },
+}));
 
 const { reservation } = vi.hoisted(() => ({
   reservation: {
@@ -38,7 +65,10 @@ vi.mock('@/modules/user/components/ReservationDetailModal', () => ({
   ReservationDetailModal: ({ open }: { open: boolean }) =>
     open ? <div role="dialog">Detalle de reserva</div> : null,
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 describe('cabecera de reservas', () => {
   it('permite expandir y abrir el detalle con botones independientes', () => {
     const { container } = render(<UserOrders />);
@@ -59,5 +89,28 @@ describe('cabecera de reservas', () => {
     expect(container.querySelector('#reservation-details-74')).toBeTruthy();
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+  it('opens only an owned reservation selected by the notification link', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/user/profile?reservationId=74#mis-reservas',
+    );
+    render(<UserOrders />);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+  it('does not open another reservation outside the authenticated history', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/user/profile?reservationId=999#mis-reservas',
+    );
+    render(<UserOrders />);
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain(
+        'No se encontró esta reserva',
+      ),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

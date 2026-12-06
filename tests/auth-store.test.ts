@@ -13,6 +13,8 @@ const user = {
   name: 'Ana',
   email: 'ana@example.com',
   role: 'user' as const,
+  profileComplete: false,
+  missingProfileFields: ['address'] as ['address'],
 };
 let storage: Map<string, string>;
 beforeEach(() => {
@@ -84,5 +86,45 @@ describe('estado único de sesión', () => {
     expect(useAuthStore.getState().user).toBeNull();
     expect(useCartStore.getState().cart).toEqual([]);
     expect(useAuthStore.getState().loading).toBe(false);
+  });
+  it('retains all consent fields after reload and a new login following logout', async () => {
+    const accepted = {
+      ...user,
+      acceptedTerms: true,
+      acceptedPrivacy: true,
+      termsAcceptedAt: '2026-12-06T12:00:00.000Z',
+      privacyAcceptedAt: '2026-12-06T12:00:00.000Z',
+    };
+    http.get.mockResolvedValue({ data: { user: accepted } });
+    await useAuthStore.getState().loadSession();
+    expect(useAuthStore.getState().user).toEqual(accepted);
+    http.delete.mockResolvedValue({ data: { user: null } });
+    await useAuthStore.getState().logout();
+    expect(useAuthStore.getState().user).toBeNull();
+    useAuthStore.getState().setUser(accepted);
+    await useAuthStore.getState().loadSession();
+    expect(useAuthStore.getState().user).toEqual(accepted);
+  });
+  it('does not overwrite newly saved consent with an older profile request', async () => {
+    let finish!: (value: unknown) => void;
+    http.get.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const pending = useAuthStore.getState().loadSession();
+    const accepted = {
+      ...user,
+      acceptedTerms: true,
+      acceptedPrivacy: true,
+      termsAcceptedAt: '2026-12-06T12:00:00.000Z',
+      privacyAcceptedAt: '2026-12-06T12:00:00.000Z',
+    };
+    useAuthStore.getState().setUser(accepted);
+    finish({
+      data: { user: { ...user, acceptedTerms: false, acceptedPrivacy: false } },
+    });
+    await pending;
+    expect(useAuthStore.getState().user).toEqual(accepted);
   });
 });

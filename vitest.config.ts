@@ -6,5 +6,6 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.{ts,tsx}'],
     clearMocks: true,
+    maxWorkers: 2,
   },
 });

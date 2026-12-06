@@ -237,5 +237,54 @@ describe('Astro and Nest over HTTP', () => {
       'deparraspitz-session=',
     );
     expect(await response.json()).toEqual({ user: null });
+    const replay = await fetch(`${origin}/api/session`, {
+      headers: { Cookie: customerCookie },
+    });
+    expect(replay.status).toBe(401);
+  });
+  it('gives separate chatbot quotas to visitors behind the same Astro server', async () => {
+    async function ask(cookie?: string) {
+      return fetch(`${origin}/api/backend/chatbot/ask`, {
+        method: 'POST',
+        headers: {
+          Origin: origin!,
+          'Content-Type': 'application/json',
+          ...(cookie ? { Cookie: cookie } : {}),
+        },
+        body: JSON.stringify({ message: 'Hola' }),
+      });
+    }
+    const first = await ask();
+    expect(first.status).toBe(201);
+    const visitor = first.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith('chatbot-visitor='))!
+      .split(';')[0];
+    for (let i = 0; i < 9; i++) expect((await ask(visitor)).status).toBe(201);
+    expect((await ask(visitor)).status).toBe(429);
+    expect((await ask()).status).toBe(201);
+  });
+  it('preserves the login attempt limit and Retry-After through Astro', async () => {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const response = await fetch(`${origin}/api/session`, {
+        method: 'POST',
+        headers: { Origin: origin!, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'limited@contract.test',
+          password: 'invalid-test-password',
+        }),
+      });
+      expect(response.status).toBe(401);
+    }
+    const limited = await fetch(`${origin}/api/session`, {
+      method: 'POST',
+      headers: { Origin: origin!, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'limited@contract.test',
+        password: 'invalid-test-password',
+      }),
+    });
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
   });
 });

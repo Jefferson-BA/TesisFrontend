@@ -9,6 +9,8 @@ const user = {
   email: 'user@example.com',
   role: 'USER',
   phone: '999888777',
+  profileComplete: false,
+  missingProfileFields: ['address'],
 };
 const credentials = { email: user.email, password: 'password123' };
 beforeEach(() => {
@@ -136,12 +138,21 @@ describe('sesión HttpOnly', () => {
     expect(input.cookies.delete).not.toHaveBeenCalled();
   });
   it('cierra la sesión en el servidor y rechaza cierres desde otro origen', async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ success: true }));
+    vi.stubGlobal('fetch', fetch);
     const input = context('/api/session', {
       method: 'DELETE',
       origin: 'https://frontend.test',
       cookies: { [SESSION_COOKIE]: 'token' },
     });
     expect((await DELETE(input.context)).status).toBe(200);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.any(URL),
+      expect.objectContaining({
+        method: 'POST',
+        headers: { Authorization: 'Bearer token' },
+      }),
+    );
     expect(input.cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, {
       path: '/',
     });
@@ -156,4 +167,70 @@ describe('sesión HttpOnly', () => {
       ).status,
     ).toBe(403);
   });
+  it('does not report logout success if revocation could not be confirmed', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const input = context('/api/session', {
+      method: 'DELETE',
+      origin: 'https://frontend.test',
+      cookies: { [SESSION_COOKIE]: 'token' },
+    });
+    expect((await DELETE(input.context)).status).toBe(503);
+    expect(input.cookies.delete).not.toHaveBeenCalled();
+  });
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ])(
+    'preserves consent across login, reload and a new session: %s %s',
+    async (acceptedTerms, acceptedPrivacy) => {
+      const consent = {
+        acceptedTerms,
+        acceptedPrivacy,
+        termsAcceptedAt: acceptedTerms ? '2026-12-06T12:00:00.000Z' : null,
+        privacyAcceptedAt: acceptedPrivacy ? '2026-12-06T12:00:00.000Z' : null,
+      };
+      const account = { ...user, ...consent };
+      const fetch = vi.fn().mockImplementation(async (url: URL) => {
+        if (url.pathname === '/auth/login')
+          return Response.json({
+            access_token: 'private-token',
+            user: account,
+          });
+        if (url.pathname === '/auth/logout')
+          return Response.json({ message: 'Sesion cerrada' });
+        return Response.json({ user: account });
+      });
+      vi.stubGlobal('fetch', fetch);
+      const login = () =>
+        POST(
+          context('/api/session', {
+            method: 'POST',
+            origin: 'https://frontend.test',
+            body: credentials,
+          }).context,
+        );
+      expect((await (await login()).json()).user).toMatchObject(consent);
+      const reload = await GET(
+        context('/api/session', {
+          cookies: { [SESSION_COOKIE]: 'private-token' },
+        }).context,
+      );
+      expect((await reload.json()).user).toMatchObject(consent);
+      const logout = context('/api/session', {
+        method: 'DELETE',
+        origin: 'https://frontend.test',
+        cookies: { [SESSION_COOKIE]: 'private-token' },
+      });
+      expect((await DELETE(logout.context)).status).toBe(200);
+      expect(logout.cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, {
+        path: '/',
+      });
+      const again = await login();
+      const data = await again.json();
+      expect(data.user).toMatchObject(consent);
+      expect(data).not.toHaveProperty('access_token');
+    },
+  );
 });

@@ -7,10 +7,13 @@ import { resolve } from 'node:path';
 const frontend = fileURLToPath(new URL('..', import.meta.url));
 const backend = resolve(
   process.env.BACKEND_PROJECT_DIR ||
-    resolve(frontend, '..', '..', 'backend', 'backend'),
+    (existsSync(resolve(frontend, '..', 'backend', 'package.json'))
+      ? resolve(frontend, '..', 'backend')
+      : resolve(frontend, '..', '..', 'backend', 'backend')),
 );
 const fixture = resolve(backend, 'test/fixtures/frontend-contract-api.cjs');
 const children = [];
+const chatbotSecret = 'isolated-contract-chatbot-secret-at-least-32-characters';
 function launch(args, options = {}) {
   const child = spawn(process.execPath, args, {
     cwd: frontend,
@@ -70,7 +73,11 @@ try {
   const origin = `http://127.0.0.1:${port}`;
   const api = launch([fixture], {
     cwd: backend,
-    env: { ...process.env, CONTRACT_FRONTEND_ORIGIN: origin },
+    env: {
+      ...process.env,
+      CONTRACT_FRONTEND_ORIGIN: origin,
+      CHATBOT_PROXY_SECRET: chatbotSecret,
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const backendURL = await new Promise((resolve, reject) => {
@@ -109,6 +116,7 @@ try {
     [
       resolve(frontend, 'node_modules/astro/bin/astro.mjs'),
       'dev',
+      '--ignore-lock',
       '--host',
       '127.0.0.1',
       '--port',
@@ -120,6 +128,7 @@ try {
         API_URL: backendURL,
         PUBLIC_API_URL: backendURL,
         PUBLIC_ASSET_URL: backendURL,
+        CHATBOT_PROXY_SECRET: chatbotSecret,
       },
     },
   );

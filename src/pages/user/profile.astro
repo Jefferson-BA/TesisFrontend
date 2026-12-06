@@ -26,7 +26,9 @@ import UserProfileCard from '@/modules/user/components/UserProfileCard';
       </div>
 
       <div class="lg:col-span-2">
-        <UserOrders client:visible />
+        <div id="mis-reservas" class="scroll-mt-28">
+          <UserOrders client:load />
+        </div>
         <UserPurchases client:visible />
       </div>
     </section>

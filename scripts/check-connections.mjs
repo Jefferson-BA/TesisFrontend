@@ -4,7 +4,10 @@ import { resolve, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const backend = resolve(
-  process.env.BACKEND_PROJECT_DIR || resolve(root, '../../backend/backend'),
+  process.env.BACKEND_PROJECT_DIR ||
+    (existsSync(resolve(root, '../backend/package.json'))
+      ? resolve(root, '../backend')
+      : resolve(root, '../../backend/backend')),
 );
 function files(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -183,6 +186,29 @@ for (const call of apiCalls)
     problems.push(
       `${relative(root, call.file)}: ${call.verb} ${call.path} no existe en Nest`,
     );
+// Check the browser proxy too: a Nest route alone does not make it reachable from Astro.
+const policySource = ts.transpileModule(
+  readFileSync(resolve(root, 'src/server/proxy-policy.ts'), 'utf8'),
+  {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+    },
+  },
+).outputText;
+const { proxyPolicy } = await import(
+  'data:text/javascript;base64,' + Buffer.from(policySource).toString('base64')
+);
+for (const call of apiCalls) {
+  const sample = call.path
+    .split(/[?#]/)[0]
+    .replace(/^\/+/, '')
+    .replace(/:dynamic/g, '1');
+  if (!proxyPolicy(sample, call.verb))
+    problems.push(
+      `${relative(root, call.file)}: ${call.verb} ${call.path} no esta permitido en el proxy Astro`,
+    );
+}
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exitCode = 1;

@@ -27,7 +27,7 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useUser } from '../hooks/useUser';
 import { ReservationDetailModal } from './ReservationDetailModal';
 
@@ -129,6 +129,29 @@ function UserOrdersContent() {
     refetchInterval: 10000,
   });
 
+  const [linkedReservationId, setLinkedReservationId] = useState<string | null>(
+    null,
+  );
+  useEffect(() => {
+    const syncLink = () => {
+      const id = new URLSearchParams(window.location.search).get(
+        'reservationId',
+      );
+      setLinkedReservationId(id && /^[1-9][0-9]*$/.test(id) ? id : null);
+    };
+    syncLink();
+    document.addEventListener('astro:page-load', syncLink);
+    window.addEventListener('popstate', syncLink);
+    return () => {
+      document.removeEventListener('astro:page-load', syncLink);
+      window.removeEventListener('popstate', syncLink);
+    };
+  }, []);
+  // Only resolve links against the authenticated user's own reservations.
+  const linkedReservation = reservations.find(
+    (item) => String(item.id) === linkedReservationId,
+  );
+
   const totalPages = Math.max(
     1,
     Math.ceil(reservations.length / ITEMS_PER_PAGE),
@@ -168,6 +191,11 @@ function UserOrdersContent() {
         </span>
       </div>
 
+      {linkedReservationId && !isLoading && !isError && !linkedReservation && (
+        <p role="status" className="my-3 text-sm text-muted-foreground">
+          No se encontró esta reserva en tu historial disponible.
+        </p>
+      )}
       {isError ? (
         <div role="alert">
           No se pudo cargar tu historial.{' '}
@@ -469,12 +497,16 @@ function UserOrdersContent() {
 
       {/* Modal de Detalle Completo de la Reserva */}
       <ReservationDetailModal
-        open={isModalOpen}
+        open={isModalOpen || !!linkedReservation}
         onClose={() => {
           setIsModalOpen(false);
           setSelectedReservation(null);
+          setLinkedReservationId(null);
+          const url = new URL(window.location.href);
+          url.searchParams.delete('reservationId');
+          window.history.replaceState(window.history.state, '', url);
         }}
-        reservation={selectedReservation}
+        reservation={selectedReservation ?? linkedReservation ?? null}
         currentUser={user}
       />
     </div>

@@ -1,3 +1,5 @@
+import { proxyPolicy } from '@/server/proxy-policy';
+import { readBody, BodyError } from '@/server/request-body';
 import {
   backendFetch,
   clearSession,
@@ -6,46 +8,24 @@ import {
   SESSION_COOKIE,
 } from '@/server/backend';
 import type { APIRoute } from 'astro';
+import { signChatbotVisitor } from '@/server/chatbot-identity';
 
 export const prerender = false;
-const allowedRoots = new Set([
-  'auth',
-  'users',
-  'products',
-  'settings',
-  'categories',
-  'promotions',
-  'reservations',
-  'orders',
-  'dashboard',
-  'superadmin',
-  'chatbot',
-  'cart',
-]);
 export const ALL: APIRoute = async ({ request, params, cookies, url }) => {
   const path = params.path ?? '';
-  const segments = path.split('/');
-  const isDashboardStats =
-    path === 'admin/dashboard/stats' &&
-    ['GET', 'HEAD'].includes(request.method);
-  if (
-    (!allowedRoots.has(segments[0]) && !isDashboardStats) ||
-    segments.some((s) => !/^[a-zA-Z0-9_-]+$/.test(s)) ||
-    (segments[0] === 'auth' && path !== 'auth/signup')
-  )
-    return json({ message: 'Ruta no disponible' }, 404);
-  if (
-    !['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method)
-  )
-    return json({ message: 'Método no permitido' }, 405);
+  const policy = proxyPolicy(path, request.method);
+  if (!policy) return json({ message: 'Ruta no disponible' }, 404);
   if (!['GET', 'HEAD'].includes(request.method) && !isSameOrigin(request))
     return json({ message: 'Origen no permitido' }, 403);
   const headers = new Headers({ Accept: 'application/json' });
   const token = cookies.get(SESSION_COOKIE)?.value;
+  if (!policy.anonymous && !token)
+    return json({ message: 'Inicia sesion para continuar' }, 401);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const contentType = request.headers.get('content-type');
   if (contentType) headers.set('Content-Type', contentType);
   try {
+    if (path === 'chatbot/ask') signChatbotVisitor(cookies, url, headers);
     const response = await backendFetch(
       path,
       {
@@ -53,7 +33,7 @@ export const ALL: APIRoute = async ({ request, params, cookies, url }) => {
         headers,
         body: ['GET', 'HEAD'].includes(request.method)
           ? undefined
-          : await request.arrayBuffer(),
+          : await readBody(request),
       },
       url.search,
     );
@@ -64,9 +44,14 @@ export const ALL: APIRoute = async ({ request, params, cookies, url }) => {
         'Content-Type':
           response.headers.get('content-type') ?? 'application/json',
         'Cache-Control': 'no-store',
+        ...(response.headers.has('Retry-After')
+          ? { 'Retry-After': response.headers.get('Retry-After')! }
+          : {}),
       },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof BodyError)
+      return json({ message: error.message }, error.status);
     return json(
       { message: 'El servidor no está disponible. Intenta de nuevo.' },
       502,

@@ -3,6 +3,8 @@ import { deleteUser, getUsers } from '@/modules/user/services/user.service';
 import { Loader2, Trash2, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { useUser } from '@/modules/user/hooks/useUser';
+import { SuperadminPasswordModal } from '@/modules/superadmin/components/SuperadminPasswordModal';
 
 // Tipado explícito en vez de `any[]`.
 type AdminUser = {
@@ -30,6 +32,7 @@ const getRoleStyle = (roleLabel: string) =>
   ROLE_STYLES[roleLabel.toLowerCase()] || ROLE_STYLES.user;
 
 export default function AdminUsersTable() {
+  const { user: currentUser, isSuperAdmin } = useUser();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<AdminUser['id'] | null>(null);
@@ -62,27 +65,23 @@ export default function AdminUsersTable() {
   }, [loadUsers]);
 
   const handleDeleteClick = (id: AdminUser['id']) => {
-    if (confirmingId !== id) {
+    if (isSuperAdmin && String(id) !== String(currentUser?.id))
       setConfirmingId(id);
-      window.setTimeout(
-        () => setConfirmingId((cur) => (cur === id ? null : cur)),
-        3000,
-      );
-      return;
-    }
-    void handleConfirmedDelete(id);
   };
 
-  const handleConfirmedDelete = async (id: AdminUser['id']) => {
-    setConfirmingId(null);
+  const handleConfirmedDelete = async (
+    id: AdminUser['id'],
+    password: string,
+  ) => {
     setDeletingId(id);
     try {
-      await deleteUser(id);
+      await deleteUser(id, password);
+      setConfirmingId(null);
       toast.success('Usuario eliminado correctamente');
       await loadUsers();
     } catch (error) {
-      console.error(error);
       toast.error('Error al eliminar usuario');
+      throw error;
     } finally {
       setDeletingId(null);
     }
@@ -189,7 +188,11 @@ export default function AdminUsersTable() {
                     <td className="py-4">
                       <button
                         onClick={() => handleDeleteClick(user.id)}
-                        disabled={isDeleting}
+                        disabled={
+                          isDeleting ||
+                          !isSuperAdmin ||
+                          String(user.id) === String(currentUser?.id)
+                        }
                         className={cn(
                           'px-4 py-2 rounded-lg font-bold text-xs flex items-center gap-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed',
                           isConfirming
@@ -212,6 +215,21 @@ export default function AdminUsersTable() {
           </tbody>
         </table>
       )}
+      <SuperadminPasswordModal
+        open={confirmingId !== null}
+        onOpenChange={(open) => {
+          if (!open && deletingId === null) setConfirmingId(null);
+        }}
+        title="Eliminar usuario"
+        description="Confirma tu contrasena de superadmin. No puedes eliminar tu propia cuenta."
+        actionLabel="Eliminar usuario"
+        requireReason={false}
+        isLoading={deletingId !== null}
+        onConfirm={async ({ superadminPassword }) => {
+          if (confirmingId !== null)
+            await handleConfirmedDelete(confirmingId, superadminPassword);
+        }}
+      />
     </div>
   );
 }

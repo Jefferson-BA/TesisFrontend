@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/modules/notifications/components/NotificationBell';
 import { AppSidebar } from '@/components/shared/AppSidebar';
 import { CustomTrigger } from '@/components/shared/CustomTrigger';
 import { SidebarProvider } from '@/components/ui/sidebar';
@@ -54,6 +55,7 @@ export default function AdminLayoutReact({
             </div>
 
             <div className="flex items-center gap-3">
+              <NotificationBell />
               <ThemeToggle />
             </div>
           </header>

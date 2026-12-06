@@ -1,3 +1,5 @@
+import { getQueryClient } from '@/lib/query-client';
+import { notificationKeys } from '@/modules/notifications/queries/notification-keys';
 import { extractRole } from '@/lib/auth-utils';
 import { sessionUserSchema } from '@/modules/auth/types/auth.types';
 import type { SessionUser } from '@/modules/auth/types/auth.types';
@@ -22,8 +24,13 @@ export const updateUser = async (
   return res.data;
 };
 
-export const deleteUser = async (id: string | number) => {
-  const res = await api.delete(`/users/${id}`);
+export const deleteUser = async (
+  id: string | number,
+  superadminPassword: string,
+) => {
+  const res = await api.delete(`/users/${id}`, {
+    data: { superadminPassword },
+  });
   return res.data;
 };
 
@@ -34,8 +41,10 @@ export const updateOwnProfile = async (data: {
   address?: string;
 }) => {
   const response = await api.patch<SessionUser>('/users/profile', data);
-  return sessionUserSchema.parse({
+  const updated = sessionUserSchema.parse({
     ...response.data,
     role: extractRole(response.data),
   });
+  await getQueryClient().invalidateQueries({ queryKey: notificationKeys.all });
+  return updated;
 };

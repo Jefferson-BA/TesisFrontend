@@ -90,7 +90,7 @@ export function SuperadminPasswordModal({
 
     try {
       await onConfirm({
-        superadminPassword: password.trim(),
+        superadminPassword: password,
         reason: reason.trim(),
       });
       onOpenChange(false);

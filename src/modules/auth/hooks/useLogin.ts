@@ -1,4 +1,5 @@
-import { getDefaultRouteByRole } from '@/lib/auth-utils';
+import { continueAfterLogin } from '../utils/continue-after-login';
+import { hasCompleteConsent } from '../types/auth.types';
 import { clearPrivateClientState } from '@/lib/client-state';
 import { useMutation } from '@tanstack/react-query';
 import type { LoginFormData } from '../schemas/auth.schema';
@@ -12,6 +13,6 @@ export const useLogin = () =>
       if (!user) return;
       clearPrivateClientState(true);
       useAuthStore.getState().setUser(user);
-      window.location.assign(getDefaultRouteByRole(user.role));
+      if (hasCompleteConsent(user)) continueAfterLogin(user);
     },
   });

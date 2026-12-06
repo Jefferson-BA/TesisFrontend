@@ -2,11 +2,11 @@
 
 ## Conexion con el backend
 
-El proyecto asociado es `C:/Miproyect/backend/backend`. En desarrollo, configurar
+El proyecto asociado es `C:/Miproyect/backend`. En desarrollo, configurar
 `API_URL=http://localhost:3000` en el `.env` de este frontend. El servidor Astro
 consulta esa URL; el navegador utiliza `/api/session` y `/api/backend/*`, con el
-JWT en una cookie HttpOnly. `PUBLIC_API_URL` apunta al mismo backend para el
-chatbot y `PUBLIC_ASSET_URL` define el origen de las imagenes relativas.
+JWT en una cookie HttpOnly. El chatbot usa el proxy con identidad firmada;
+`PUBLIC_ASSET_URL` define el origen de las imagenes relativas.
 
 Puedes iniciar ambos proyectos desde la carpeta del backend:
 
@@ -40,7 +40,7 @@ Aplicación de catering y restaurante con Astro 7, React 19 y TypeScript. Incluy
 ## Requisitos y arranque
 
 - Node.js 22.23.4 o superior dentro de la rama 22, o Node.js 24 o superior.
-- npm y el backend NestJS disponible. Para el desarrollo local, el backend está en `C:/Miproyect/backend/backend`.
+- npm y el backend NestJS disponible. Para el desarrollo local, el backend está en `C:/Miproyect/backend`.
 - Copiar `.env.example` a `.env` y configurar los valores de cada entorno.
 
 ```sh
@@ -54,7 +54,7 @@ Frontend: `http://localhost:4321`. El backend utiliza `http://localhost:3000` en
 
 - `API_URL`: dirección del backend que utiliza el servidor Astro. Es privada. En desarrollo admite localhost; en producción debe configurarse. Como compatibilidad temporal también se admite `PUBLIC_API_URL`.
 - `PUBLIC_ASSET_URL`: origen públrevisa el proyecto completo y revisa lo que ya esta hecho y lo que faltariaico para resolver las imágenes relativas del catálogo.
-- `PUBLIC_API_URL`: origen público del backend para el chatbot, que no envía credenciales y mantiene la limitación por IP de Nest. Debe estar permitido por el CORS del backend.
+- `PUBLIC_API_URL`: origen publico opcional para compatibilidad y recursos. El chatbot utiliza el proxy de Astro y la identidad firmada del visitante.
 - `PUBLIC_CULQI_KEY`: llave **pública** de Culqi. Las llaves privadas permanecen exclusivamente en el backend.
 
 No incluir contraseñas, llaves privadas ni secretos en variables con prefijo `PUBLIC_`. En Vercel configurar estas variables antes de compilar y ejecutar el servidor.
@@ -98,7 +98,7 @@ Las pantallas públicas y administrativas comparten los dominios; el carrito y e
 5. El middleware verifica `GET /auth/profile` antes de abrir páginas privadas. Las cookies `user-role` y los roles guardados en el navegador no conceden acceso.
 6. `DELETE /api/session` elimina la cookie. Después se limpian usuario, caché y carrito. Si falla la petición de cierre, la UI informa el error.
 
-Nest conserva la validación de JWT, cuenta activa y roles en cada endpoint. El vencimiento efectivo lo determina el JWT, aunque la cookie tenga una duración máxima de siete días. El cierre local no implementa revocación de un JWT que ya se hubiera extraído fuera de la aplicación.
+Nest conserva la validación de JWT, cuenta activa y roles en cada endpoint. El vencimiento efectivo lo determina el JWT, aunque la cookie tenga una duración máxima de siete días. El cierre llama a POST /auth/logout y Nest persiste la revocacion del JWT. Si falla la confirmacion, se permite reintentar sin informar un cierre exitoso.
 
 Las mutaciones del proxy y de sesión verifican el origen de la petición. Las respuestas privadas llevan `Cache-Control: no-store`. Una caída temporal del backend no se confunde con un cierre de sesión.
 
@@ -192,3 +192,66 @@ Verificación de esta entrega: pruebas unitarias de ambos proyectos, HTTP de Nes
 Los contactos públicos se consultan en `GET /settings/public`. Configurar `SUPPORT_PHONE`, `SUPPORT_EMAIL` y `SUPPORT_ADDRESS` en el backend; los valores existentes en la configuración de base de datos tienen prioridad. Cuando no hay datos válidos, no se generan destinos de contacto ficticios. WhatsApp normaliza teléfonos móviles peruanos al prefijo 51. Los enlaces de términos y privacidad abren los documentos de la aplicación. Las imágenes sin contenido utilizan un recurso SVG local.
 
 Culqi, OpenRouter y las fotografías externas mantienen sus URLs de proveedor: son integraciones y recursos externos deliberados. Las URLs de API y archivos del despliegue siguen configurándose con las variables de entorno documentadas.
+
+## Redirecciones e integracion
+
+Las rutas privadas conservan pagina y parametros mediante `/login?next=...`.
+Tras iniciar sesion se permiten unicamente paginas internas compatibles con el rol;
+no se aceptan dominios externos, endpoints API ni destinos de autenticacion.
+Las respuestas de limite de solicitudes conservan el encabezado `Retry-After`.
+
+Los scripts `check-connections.mjs` y `test-backend-integration.mjs` detectan
+`C:/Miproyect/backend` y tambien la ubicacion anidada anterior. La prueba de
+integracion usa puertos temporales, controladores reales y persistencia/pagos
+simulados. No modifica la base Neon ni genera cargos reales.
+
+El proxy mantiene una lista explicita de rutas y metodos en `src/server/proxy-policy.ts`.
+Las operaciones privadas requieren cookie de sesion y las escrituras verifican
+el origen. Nest vuelve a comprobar JWT, rol y pertenencia del pedido o reserva.
+Las solicitudes al proxy se limitan a 256 KiB y las de login a 16 KiB, incluso
+sin Content-Length. `check:connections` comprueba tambien esta politica para
+detectar llamadas del frontend bloqueadas accidentalmente.
+
+## Chatbot y cierre de sesion
+
+El chatbot ahora usa `/api/backend/chatbot/ask`. Astro crea una identidad por
+visitante en cookie HttpOnly y la firma; Nest aplica su limite a esa identidad en
+vez de compartirlo entre todas las personas de la IP de Astro. Configurar
+`CHATBOT_PROXY_SECRET` privada con el mismo valor en Astro y Nest. La clave ya
+esta configurada en los .env locales; debe configurarse tambien en Vercel/Render.
+
+DELETE /api/session primero llama a POST /auth/logout de Nest y solo elimina la
+cookie al confirmar revocacion o si Nest responde que ya era invalida. La prueba
+conjunta verifica el rechazo de una copia de la cookie despues del cierre.
+La eliminacion de cuentas exige confirmar la contrasena de superadmin en un modal
+y no permite eliminar la propia cuenta.
+
+
+## Campanita de notificaciones
+
+El módulo `src/modules/notifications` separa contrato validado con Zod, servicio
+HTTP, consultas de React Query y panel accesible con Radix. La campanita aparece
+con sesión iniciada en la navegación pública y administrativa. Usa únicamente
+el proxy autenticado `/api/backend/notifications`; no guarda JWT, lectura ni
+contador en localStorage.
+
+El contador se consulta cada 60 segundos mientras la pestaña está visible.
+El listado se carga al abrir el panel, admite el cursor opaco del servidor y
+elimina IDs duplicados entre páginas. Ambos se refrescan al recuperar el foco;
+las consultas pendientes y temporizadores se retiran al desmontar o cerrar
+sesión. Las lecturas usan la respuesta del servidor y vuelven a consultar el
+contador, sin asumir cero al marcar todas.
+
+Los avisos de reserva abren `/user/profile?reservationId=ID#mis-reservas` y el
+modal existente, únicamente si la reserva pertenece al historial consultado del
+usuario. Si ya no está en ese historial disponible, se muestra un aviso sin
+consultar datos de otra cuenta. El endpoint actual de historial limita a 100
+reservas. Bienvenida y recordatorio llevan al perfil. Tras guardar el perfil se
+invalidan listado y contador para retirar el recordatorio resuelto. La completitud
+del perfil y las aceptaciones legales se mantienen como estados separados.
+
+El contrato de servidor está en `../backend/docs/notifications.md`. La migración
+backend `1796660000000-Notifications` debe estar aplicada en producción antes de
+habilitar estas rutas; este frontend no ejecuta migraciones. Las pruebas de la
+campanita simulan respuestas HTTP y cubren errores, lectura, paginación, foco,
+actualización periódica, cambios de cuenta y cierre de sesión.
